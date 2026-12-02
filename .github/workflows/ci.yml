@@ -1,9 +1,14 @@
 name: Tests
 
+# Tourne sur les PR et sur chaque push vers main. pages.yml ne lance pas les
+# tests: sans cette CI, main n'est jamais verifie.
 on:
   pull_request:
   push:
-    branches-ignore: [main]  # sur main, le déploiement lance déjà la construction
+    branches: [main]
+
+permissions:
+  contents: read
 
 jobs:
   test:
