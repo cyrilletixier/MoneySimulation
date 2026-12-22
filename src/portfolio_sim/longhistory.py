@@ -20,9 +20,9 @@ periods are market data and which are reconstructed. Monthly-average sources are
 """
 from __future__ import annotations
 
+import http.client
 import io
 import time
-import urllib.error
 import urllib.request
 from typing import Callable
 
@@ -46,11 +46,11 @@ def fetch_text(url: str, timeout: float = 30.0, retries: int = 3, pause: float =
             req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (portfolio-simulator)"})
             with urllib.request.urlopen(req, timeout=timeout) as resp:
                 return resp.read().decode("utf-8")
-        except (urllib.error.URLError, TimeoutError) as exc:
+        except (OSError, http.client.HTTPException) as exc:
             last = exc
             if attempt < retries:
                 time.sleep(pause * attempt)
-    raise DataError(f"Cannot download {url}: {last}")
+    raise DataError(f"Téléchargement impossible de {url} : {last!r}")
 
 
 # ---------- parsing ----------

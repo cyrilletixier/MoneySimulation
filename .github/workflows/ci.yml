@@ -11,16 +11,44 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  qualite:
+    name: Qualité
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
       - run: pip install -e ".[dev]"
-      - run: pytest -q
-      - run: node --test tests/js/engine.test.mjs
+      - name: Analyse du code Python (ruff)
+        run: ruff check --output-format github .
+      - name: Syntaxe du JavaScript du site
+        run: |
+          for f in docs/*.js; do
+            node --input-type=module --check < "$f" || exit 1
+          done
+
+  test:
+    name: Tests (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # version minimale annoncée dans pyproject.toml, et version utilisée pour publier le site
+        python: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - run: pip install -e ".[dev]"
+      - name: Tests Python et couverture (85 % minimum)
+        run: pytest -q --cov
+      - name: Tests du moteur JavaScript
+        run: node --test tests/js/engine.test.mjs

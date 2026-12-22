@@ -1,6 +1,7 @@
 """Yahoo Finance provider (public chart endpoint, no API key, standard library only)."""
 from __future__ import annotations
 
+import http.client
 import json
 import urllib.error
 import urllib.parse
@@ -26,8 +27,9 @@ class YahooProvider:
                 return json.load(resp)
         except urllib.error.HTTPError as exc:
             raise DataError(f"Yahoo Finance HTTP {exc.code} for {url}") from exc
-        except urllib.error.URLError as exc:
-            raise DataError(f"Cannot reach Yahoo Finance: {exc.reason}") from exc
+        # OSError couvre URLError et TimeoutError (délai dépassé pendant la lecture de la réponse)
+        except (OSError, http.client.HTTPException) as exc:
+            raise DataError(f"Yahoo Finance injoignable : {exc!r}") from exc
 
     def get_prices(self, symbol: str, start: pd.Timestamp, end: pd.Timestamp) -> pd.Series:
         p1 = int((pd.Timestamp(start) - pd.Timedelta(days=15)).timestamp())
