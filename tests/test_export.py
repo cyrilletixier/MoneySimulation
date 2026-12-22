@@ -41,7 +41,7 @@ def test_failed_inflation_series_is_skipped_with_a_warning(tmp_path):
     payload = export_prices(out, assets=assets, inflation=infl, csv_dir=str(tmp_path), retries=1,
                             end=date(2024, 6, 30))
     assert payload["inflation"] == {}
-    assert "Inflation series skipped" in payload["warnings"][0]
+    assert "Série d'inflation ignorée" in payload["warnings"][0]
     assert out.exists()
 
 

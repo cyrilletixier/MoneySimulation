@@ -139,6 +139,8 @@ Actions EU, obligations d'entreprises et Bitcoin n'ont pas d'historique plus anc
 
 ```bash
 pip install -e ".[dev]" && pytest        # Python + parité Python/JS (nécessite node)
+pytest --cov                                # avec couverture (85 % minimum, comme dans la CI)
+ruff check .                                # qualité du code Python
 node --test tests/js/engine.test.mjs        # moteur JavaScript
 ```
 

@@ -121,18 +121,18 @@ def export_prices(
                     if attempt < retries:
                         time.sleep(pause * attempt)
             if last is not None:
-                warnings.append(f"Long history skipped for {spec.label}: {last}")
+                warnings.append(f"Historique long ignoré pour {spec.label} : {last}")
     for key, spec in inflation.items():
         name = provider_name or spec.provider
         try:
             series = _fetch_with_retry(source(name), spec, pd.Timestamp(INFLATION_START), end_ts, retries, pause)
         except DataError as exc:
-            warnings.append(f"Inflation series skipped: {exc}")
+            warnings.append(f"Série d'inflation ignorée : {exc}")
             continue
         series = series[series.index <= end_ts]
         series = series.resample("MS").first().dropna()  # one value per month, dated on the 1st
         if series.empty:
-            warnings.append(f"Inflation series skipped: {spec.label} has no data before {end}.")
+            warnings.append(f"Série d'inflation ignorée : {spec.label} n'a aucune donnée avant le {end}.")
             continue
         payload_inflation[key] = _entry(spec, name, series)
 

@@ -6,6 +6,7 @@ adjustment), so pick level/index series, not yields.
 """
 from __future__ import annotations
 
+import http.client
 import io
 import urllib.error
 import urllib.parse
@@ -31,8 +32,10 @@ class FredProvider:
                 return resp.read().decode("utf-8")
         except urllib.error.HTTPError as exc:
             raise DataError(f"FRED HTTP {exc.code} for series in {url}") from exc
-        except urllib.error.URLError as exc:
-            raise DataError(f"Cannot reach FRED: {exc.reason}") from exc
+        # OSError couvre URLError et surtout TimeoutError : un délai dépassé pendant la lecture
+        # de la réponse n'est pas enveloppé dans URLError par urllib.
+        except (OSError, http.client.HTTPException) as exc:
+            raise DataError(f"FRED injoignable : {exc!r}") from exc
 
     def get_prices(self, symbol: str, start: pd.Timestamp, end: pd.Timestamp) -> pd.Series:
         query = urllib.parse.urlencode(

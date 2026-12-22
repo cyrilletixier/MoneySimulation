@@ -23,17 +23,20 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Installer le simulateur
         run: pip install -e .
       - name: Télécharger les prix réels
         # échoue (et ne publie rien) si un actif est indisponible : jamais de données partielles
-        run: portfolio-sim export-data --out docs/data/prices.json --no-cache
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+        run: portfolio-sim export-data --out docs/data/prices.json --no-cache --retries 5
+      - name: Signaler les séries facultatives manquantes
+        # inflation et historique long : le site est publié sans elles, mais l'absence doit se voir
+        run: jq -r '.warnings[] | gsub("[\r\n]+"; " ") | "::warning title=Donnée facultative absente::" + .' docs/data/prices.json
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: docs
 
@@ -45,4 +48,4 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
