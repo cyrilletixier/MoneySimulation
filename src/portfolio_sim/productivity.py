@@ -18,21 +18,25 @@ from .providers import DataError
 
 API_URL = "https://api.worldbank.org/v2/country/{countries}/indicator/{indicator}?format=json&per_page=20000"
 
-# Population active de 15 ans ou plus (ALFS), annuelle, tous pays : depuis 1955-1956 pour les plus
-# anciens. Sert à remonter avant le début de la série de la Banque mondiale (1990).
+# Population active (LF) et chômeurs (UNE) de 15 ans ou plus (ALFS), annuels, tous pays : depuis 1955-1956
+# pour les plus anciens. Servent à remonter avant le début des séries de la Banque mondiale (1990 et 1991).
 OECD_DATASET = "OECD.SDD.TPS,DSD_ALFS@DF_SUMTAB,1.0"
-OECD_URL = (f"https://sdmx.oecd.org/public/rest/data/{OECD_DATASET}/.LF.PS._Z._T.Y_GE15._Z._Z.A"
+OECD_URL = (f"https://sdmx.oecd.org/public/rest/data/{OECD_DATASET}/.LF+UNE.PS._Z._T.Y_GE15._Z._Z.A"
             "?endPeriod=1995&dimensionAtObservation=AllDimensions&format=csvfile")
 
 # Part du PIB qui rémunère le travail, y compris celui des indépendants (variable labsh), 1950-2023.
 # Penn World Table 11.0 (CC BY 4.0), copie CSV de DataHub : le site d'origine refuse l'accès automatisé.
 PWT_URL = "https://datahub.io/core/penn-world-table/_r/-/data/pwt.csv"
 
+# clé dans le JSON -> mesure de l'OCDE
+OECD_MEASURES = {"labor_force_oecd": "LF", "unemployed_oecd": "UNE"}
+
 # clé dans le JSON -> indicateur de la Banque mondiale
 INDICATORS = {
     "gdp": "NY.GDP.MKTP.KD",           # PIB en dollars constants de 2015
     "population": "SP.POP.TOTL",       # population totale
     "labor_force": "SL.TLF.TOTL.IN",   # population active (en emploi + chômeurs), depuis 1990 environ
+    "unemployment": "SL.UEM.TOTL.ZS",  # chômeurs en % de la population active, estimation du BIT, depuis 1991
     "working_age": "SP.POP.1564.TO",   # population de 15 à 64 ans, depuis 1960
 }
 
@@ -66,21 +70,22 @@ def parse_world_bank(text: str, indicator: str) -> tuple[dict[str, dict[int, flo
     return values, header.get("lastupdated", "")
 
 
-def parse_oecd(text: str) -> dict[str, dict[int, float]]:
-    """CSV de l'OCDE -> {pays: {année: personnes}}. Les zéros (valeur non renseignée) sont ignorés."""
-    values: dict[str, dict[int, float]] = {}
+def parse_oecd(text: str) -> dict[str, dict[str, dict[int, float]]]:
+    """CSV de l'OCDE -> {mesure: {pays: {année: personnes}}}. Les zéros (valeur non renseignée) sont ignorés."""
+    values: dict[str, dict[str, dict[int, float]]] = {}
     try:
         for r in csv.DictReader(io.StringIO(text.lstrip("\ufeff"))):
             persons = float(r["OBS_VALUE"] or 0) * 10 ** int(r["UNIT_MULT"])
             if persons <= 0:
                 continue
-            years = values.setdefault(r["REF_AREA"], {})
+            years = values.setdefault(r["MEASURE"], {}).setdefault(r["REF_AREA"], {})
             if years.setdefault(int(r["TIME_PERIOD"]), persons) != persons:
                 raise DataError(f"OCDE : deux valeurs pour {r['REF_AREA']} en {r['TIME_PERIOD']}.")
     except (ValueError, KeyError, TypeError) as exc:
         raise DataError(f"OCDE : réponse inattendue : {text[:200]}") from exc
-    if not values:
-        raise DataError("OCDE : aucune donnée de population active.")
+    missing = [m for m in OECD_MEASURES.values() if m not in values]
+    if missing:
+        raise DataError(f"OCDE : aucune donnée pour {', '.join(missing)}.")
     return values
 
 
@@ -102,7 +107,7 @@ def export_productivity(out: str | Path, *, countries: dict[str, str] | None = N
                         retries: int = 3, pause: float = 2.0) -> dict:
     """Télécharge toutes les séries et écrit `out`. N'écrit rien si un indicateur est indisponible.
 
-    La série longue de l'OCDE est facultative : sans elle, la population active commence en 1990.
+    Les séries longues de l'OCDE sont facultatives : sans elles, l'emploi commence en 1991.
     La part du travail aussi : sans elle, le site ne propose pas le point de vue du travailleur.
     Un pays sans aucune donnée pour un indicateur est écarté et signalé dans payload["warnings"].
     """
@@ -115,11 +120,11 @@ def export_productivity(out: str | Path, *, countries: dict[str, str] | None = N
 
     entries: dict[str, dict] = {}
     warnings: list[str] = []
-    oecd: dict[str, dict[int, float]] = {}
+    oecd: dict[str, dict[str, dict[int, float]]] = {}
     try:
         oecd = parse_oecd(fetch_text(OECD_URL, retries=retries, pause=pause))
     except DataError as exc:
-        warnings.append(f"Population active avant 1990 ignorée : {exc}")
+        warnings.append(f"Emploi avant 1991 ignoré : {exc}")
     shares: dict[str, dict[int, float]] = {}
     try:
         shares = parse_pwt(fetch_text(PWT_URL, retries=retries, pause=pause))
@@ -133,9 +138,12 @@ def export_productivity(out: str | Path, *, countries: dict[str, str] | None = N
         years = sorted(set().union(*(data[k][code] for k in INDICATORS)))
         entries[code] = {"label": label, "years": years}
         for k in INDICATORS:
-            entries[code][k] = [None if (v := data[k][code].get(y)) is None else round(v) for y in years]
-        if code in oecd:  # série brute, raccordée dans le navigateur
-            entries[code]["labor_force_oecd"] = [None if (v := oecd[code].get(y)) is None else round(v) for y in years]
+            entries[code][k] = [None if (v := data[k][code].get(y)) is None
+                                else round(v, 3 if k == "unemployment" else None) for y in years]
+        for key, measure in OECD_MEASURES.items():  # séries brutes, raccordées dans le navigateur
+            if code in oecd.get(measure, {}):
+                persons = oecd[measure][code]
+                entries[code][key] = [None if (v := persons.get(y)) is None else round(v) for y in years]
         if code in shares:
             entries[code]["labor_share"] = [None if (v := shares[code].get(y)) is None else round(v, 6) for y in years]
     if not entries:
@@ -145,7 +153,7 @@ def export_productivity(out: str | Path, *, countries: dict[str, str] | None = N
         "generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "source": "Banque mondiale" + (", OCDE" if oecd else "") + (", Penn World Table 11.0" if shares else ""),
         "source_updated": updated,
-        "indicators": INDICATORS | ({"labor_force_oecd": "DF_SUMTAB"} if oecd else {})
+        "indicators": INDICATORS | ({k: f"DF_SUMTAB {m}" for k, m in OECD_MEASURES.items()} if oecd else {})
         | ({"labor_share": "labsh"} if shares else {}),
         "countries": entries,
         "warnings": warnings,

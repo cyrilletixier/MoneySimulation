@@ -67,14 +67,14 @@
   // textes propres à chaque point de vue
   const VIEWS = {
     total: {
-      perActive: "Un actif produit",
-      title: "Ce qu'un actif produit",
-      note: "PIB divisé par le nombre d'actifs. En dollars de 2015 par an, hors inflation.",
+      perActive: "Un travailleur produit",
+      title: "Ce qu'un travailleur produit",
+      note: "PIB divisé par le nombre de travailleurs. En dollars de 2015 par an, hors inflation.",
     },
     worker: {
-      perActive: "Il reste à un actif",
-      title: "Ce qu'il reste à un actif sur sa production",
-      note: "Chaque année, on retire du PIB la part qui ne revient pas aux travailleurs, puis on divise par le nombre d'actifs. En dollars de 2015 par an, hors inflation.",
+      perActive: "Il reste à un travailleur",
+      title: "Ce qu'il reste à un travailleur sur sa production",
+      note: "Chaque année, on retire du PIB la part qui ne revient pas aux travailleurs, puis on divise par le nombre de travailleurs. En dollars de 2015 par an, hors inflation.",
     },
   };
 
@@ -88,7 +88,7 @@
     [1, 2, 3].forEach((i) => ($("vs" + i).value = known(vs[i - 1])));
     $("view").value = p.get("p") === "worker" && hasShare() ? "worker" : "total";
     $("rank").value = p.get("k") === "productivity" ? "productivity" : "perCapita";
-    $("basis").value = E.BASES[p.get("b")] ? p.get("b") : "active";
+    $("basis").value = E.BASES[p.get("b")] ? p.get("b") : "employed";
     wanted = { from: p.get("s") || "", to: p.get("e") || "" };
   }
 
@@ -155,7 +155,7 @@
     renderKpis(s, words);
     $("reading").textContent = reading(main.label, s, view);
     const x = main.list.map((r) => r.year);
-    // années à tracer en pointillés : population active reconstituée, ou part du travail non observée
+    // années à tracer en pointillés : nombre de travailleurs reconstitué, ou part du travail non observée
     const lines = (fn, dashed) => series.map((c) => ({ label: c.label, color: c.color, values: fn(c.list), dashed: c.list.map(dashed) }));
     const recon = (r) => r.reconstructed, guess = (r) => r.shareEstimated, either = (r) => recon(r) || guess(r);
     const notes = [];
@@ -164,13 +164,13 @@
       return `${c.label} ${y[0]}-${y[y.length - 1]}`;
     };
     const reconstructed = series.filter((c) => c.list.some(recon)), guessed = series.filter((c) => c.list.some(guess));
-    if (reconstructed.length) notes.push(`population active reconstituée avec les données de l'OCDE (${reconstructed.map((c) => span(c, recon)).join(", ")})`);
+    if (reconstructed.length) notes.push(`nombre de travailleurs reconstitué avec les données de l'OCDE (${reconstructed.map((c) => span(c, recon)).join(", ")})`);
     if (guessed.length) notes.push(`part des travailleurs supposée constante par la source, faute de mesure (${guessed.map((c) => c.label).join(", ")})`);
     $("recon-note").hidden = !notes.length;
     $("recon-note").textContent = `En pointillés : ${notes.join(" ; ")}. Approximation, à lire en tendance.`;
     drawLines("person", x, lines((l) => l.map((r) => r.perCapita), guess), "Argent disponible par personne, en dollars de 2015");
     $("title-effect").textContent = `Effet des personnes à charge : ${main.label}`;
-    $("note-effect").textContent = `L'écart entre les deux courbes vient du seul nombre de personnes à faire vivre : la seconde suppose qu'un actif en fait toujours vivre ${num(s.from.supported, 2)}, comme en ${from}.`;
+    $("note-effect").textContent = `L'écart entre les deux courbes vient du seul nombre de personnes à faire vivre : la seconde suppose qu'un travailleur en fait toujours vivre ${num(s.from.supported, 2)}, comme en ${from}.`;
     drawLines("effect", x, [
       { label: "Argent disponible par personne", color: COLORS[0], values: main.list.map((r) => r.perCapita), dashed: main.list.map(guess) },
       { label: `Avec les charges de ${from}`, color: COLORS[1], values: main.list.map((r) => r.productivity / s.from.supported), dashed: main.list.map(either) },
@@ -178,7 +178,7 @@
     $("title-prod").textContent = words.title;
     $("note-prod").textContent = words.note;
     drawLines("prod", x, lines((l) => l.map((r) => r.productivity), either), `${words.title}, en dollars de 2015`);
-    drawLines("dep", x, lines((l) => l.map((r) => r.supported), recon), "Nombre de personnes qu'un actif fait vivre, lui compris", 2);
+    drawLines("dep", x, lines((l) => l.map((r) => r.supported), recon), "Nombre de personnes qu'un travailleur fait vivre, lui compris", 2);
     $("panel-share").hidden = view !== "worker";
     if (view === "worker") {
       $("note-share").textContent = "En % du PIB : salaires, cotisations sociales et revenu du travail des indépendants. Le reste va aux profits, aux loyers et aux taxes.";
@@ -208,8 +208,8 @@
         el("td", {}, `${num(r.levels[0])} → ${num(r.levels[1])}`),
         ...(person ? [el("td", {}, `${num(r.supported[0], 2)} → ${num(r.supported[1], 2)}`)] : []));
     };
-    const head = ["Rang", "Pays", "Hausse", "Par an", `${person ? "$ par personne" : "$ par actif"}, ${from} → ${to}`,
-      ...(person ? ["Personnes par actif"] : [])];
+    const head = ["Rang", "Pays", "Hausse", "Par an", `${person ? "$ par personne" : "$ par travailleur"}, ${from} → ${to}`,
+      ...(person ? ["Personnes par travailleur"] : [])];
     $("ranking").replaceChildren(
       el("thead", {}, el("tr", {}, ...head.map((t) => el("th", { scope: "col" }, t)))),
       el("tbody", {}, ...items.map(line))
@@ -244,9 +244,9 @@
     const effect = b.perCapita - s.heldConstant;
     const charges = Math.abs(effect) < 0.5
       ? "Le nombre de personnes à faire vivre n'a pas changé."
-      : `Si un actif faisait toujours vivre ${people(a.supported)} comme en ${a.year}, chacun aurait ${dollars(s.heldConstant)} : ` +
+      : `Si un travailleur faisait toujours vivre ${people(a.supported)} comme en ${a.year}, chacun aurait ${dollars(s.heldConstant)} : ` +
         `${effect > 0 ? "la baisse" : "la hausse"} du nombre de personnes à charge a ${effect > 0 ? "ajouté" : "retiré"} ${dollars(Math.abs(effect))} par personne.`;
-    return `${label}, ${b.year} : ${view === "worker" ? "il reste à un actif" : "un actif produit"} ${dollars(b.productivity)} par an${taken}. ` +
+    return `${label}, ${b.year} : ${view === "worker" ? "il reste à un travailleur" : "un travailleur produit"} ${dollars(b.productivity)} par an${taken}. ` +
       `Il fait vivre ${people(b.supported)}, lui compris, donc chacun dispose de ${dollars(b.perCapita)}, contre ${dollars(a.perCapita)} en ${a.year}. ${charges}`;
   }
 
@@ -263,9 +263,12 @@
       ? [["Part laissée aux travailleurs (% du PIB)", (r) => (r.shareEstimated ? "≈ " : "") + num(100 * r.laborShare, 1), (r) => 100 * r.laborShare]]
       : []),
     ["Population", (r) => millions(r.population), (r) => r.population],
-    ["Actifs", (r) => millions(r.active), (r) => r.active],
+    ["Travailleurs", (r) => millions(r.active), (r) => r.active],
     ["À charge", (r) => millions(r.dependents), (r) => r.dependents],
-    ["Source des actifs", sourceOf, sourceOf],
+    ...($("basis").value === "employed"
+      ? [["dont chômeurs", (r) => millions(r.unemployed), (r) => r.unemployed]]
+      : []),
+    ["Source des travailleurs", sourceOf, sourceOf],
   ];
 
   function renderTable(main, view) {

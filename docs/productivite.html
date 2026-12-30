@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Productivité d'un pays</title>
-  <meta name="description" content="Évolution de la productivité d'un pays, de sa population active et des personnes à charge, d'après les données de la Banque mondiale.">
+  <meta name="description" content="Évolution de la productivité d'un pays, du nombre de personnes qui y travaillent et des personnes à charge, d'après les données de la Banque mondiale.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%230f6b66%27/%3E%3Cpath d=%27M5 24l7-8 5 4 10-12%27 fill=%27none%27 stroke=%27white%27 stroke-width=%273%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -13,7 +13,7 @@
     <div class="wrap">
       <nav class="nav" aria-label="Pages du site"><a href="index.html">Portefeuille</a><a href="productivite.html" aria-current="page">Productivité</a></nav>
       <h1>Productivité d'un pays</h1>
-      <p class="lede">Un actif produit, puis partage avec toutes les personnes qu'il fait vivre. L'argent disponible par personne dépend donc de sa productivité, mais aussi du nombre de personnes à charge.</p>
+      <p class="lede">Un travailleur produit, puis partage avec toutes les personnes qu'il fait vivre. L'argent disponible par personne dépend donc de sa productivité, mais aussi du nombre de personnes à charge.</p>
     </div>
   </header>
 
@@ -40,13 +40,13 @@
         </div>
       </div>
       <div class="field">
-        <label for="basis">Qui compte comme actif&nbsp;?</label>
+        <label for="basis">Qui compte comme travailleur&nbsp;?</label>
         <select id="basis">
-          <option value="active">Population active</option>
+          <option value="employed">Personnes en emploi</option>
           <option value="age">Personnes de 15 à 64 ans</option>
         </select>
       </div>
-      <p class="hint">Population active : en emploi ou au chômage. Avant 1990, elle est reconstituée avec les données de l'OCDE, pour les pays qui en ont.</p>
+      <p class="hint">Les chômeurs comptent parmi les personnes à charge. Avant 1991, l'emploi est reconstitué avec les données de l'OCDE, pour les pays qui en ont.</p>
       <div class="row2">
         <div class="field"><label for="from">De</label><select id="from"></select></div>
         <div class="field"><label for="to">À</label><select id="to"></select></div>
@@ -64,7 +64,7 @@
 
         <div class="panel chart-panel">
           <div class="panel-head"><h2>Argent disponible par personne</h2><div id="legend-person" class="legend"></div></div>
-          <p class="chart-note">Ce qu'un actif produit, divisé par le nombre de personnes qu'il fait vivre, lui compris. En dollars de 2015 par an, hors inflation.</p>
+          <p class="chart-note">Ce qu'un travailleur produit, divisé par le nombre de personnes qu'il fait vivre, lui compris. En dollars de 2015 par an, hors inflation.</p>
           <div id="chart-person" class="chart"></div>
         </div>
 
@@ -81,8 +81,8 @@
         </div>
 
         <div class="panel chart-panel">
-          <div class="panel-head"><h2>Nombre de personnes qu'un actif fait vivre</h2><div id="legend-dep" class="legend"></div></div>
-          <p class="chart-note">Lui compris&nbsp;: population totale divisée par le nombre d'actifs. S'il y a 50&nbsp;% d'actifs, chacun fait vivre 2 personnes. Quand la courbe monte, il faut partager entre plus de monde.</p>
+          <div class="panel-head"><h2>Nombre de personnes qu'un travailleur fait vivre</h2><div id="legend-dep" class="legend"></div></div>
+          <p class="chart-note">Lui compris&nbsp;: population totale divisée par le nombre de travailleurs. Si 50&nbsp;% de la population travaille, chacun fait vivre 2 personnes. Quand la courbe monte, il faut partager entre plus de monde.</p>
           <div id="chart-dep" class="chart"></div>
         </div>
 
@@ -99,7 +99,7 @@
               <label for="rank">Classer par</label>
               <select id="rank">
                 <option value="perCapita">Argent disponible par personne</option>
-                <option value="productivity">Production par actif</option>
+                <option value="productivity">Production par travailleur</option>
               </select>
             </div>
           </div>
@@ -124,7 +124,7 @@
 
   <footer class="wrap foot">
     <p id="data-note"></p>
-    <p>Limites&nbsp;: l'argent disponible par personne est une moyenne calculée sur le PIB (ou sur la part laissée aux travailleurs)&nbsp;: ce n'est pas le revenu réellement versé aux ménages, car une partie finance l'investissement et les services publics. La productivité est mesurée par actif et non par heure travaillée, donc une baisse de la durée du travail la réduit. Avec la population active, les chômeurs comptent comme actifs&nbsp;: une hausse du chômage fait baisser la productivité affichée. Le PIB est en dollars constants de 2015, convertis au taux de change de 2015&nbsp;: les évolutions se comparent bien entre pays, les niveaux moins bien. Avant 1990, la population active vient de l'OCDE, mise à l'échelle pour se raccorder à la série de la Banque mondiale en supposant qu'elle a évolué comme les 15-64 ans l'année du raccord&nbsp;; les changements de méthode antérieurs de l'OCDE (en 1974 et 1981 pour la France, par exemple) ne sont pas corrigés. Pour l'Allemagne d'avant 1990, elle suit l'évolution de l'Allemagne de l'Ouest. La part revenant aux travailleurs comprend les salaires, les cotisations sociales et une estimation du revenu du travail des indépendants&nbsp;; elle est rapportée au PIB, un peu plus large que la valeur ajoutée car il inclut les taxes sur les produits, et s'arrête en 2023. Ce qui reste au travailleur est corrigé des prix du PIB, pas des prix à la consommation&nbsp;: ce n'est pas exactement du pouvoir d'achat, et les impôts et cotisations n'en sont pas déduits. Dans certains pays (l'Irlande notamment), l'activité comptable des multinationales gonfle le PIB.</p>
+    <p>Limites&nbsp;: l'argent disponible par personne est une moyenne calculée sur le PIB (ou sur la part laissée aux travailleurs)&nbsp;: ce n'est pas le revenu réellement versé aux ménages, car une partie finance l'investissement et les services publics. La productivité est mesurée par travailleur et non par heure travaillée, donc une baisse de la durée du travail la réduit. Les chômeurs comptent parmi les personnes à charge&nbsp;: quand le chômage monte, chaque travailleur fait vivre plus de monde. L'emploi est la population active moins les chômeurs, au sens du Bureau international du travail (sans emploi, disponibles et en recherche)&nbsp;; avec les 15-64 ans, les chômeurs de cet âge comptent comme travailleurs. Le PIB est en dollars constants de 2015, convertis au taux de change de 2015&nbsp;: les évolutions se comparent bien entre pays, les niveaux moins bien. Avant 1990, la population active vient de l'OCDE, mise à l'échelle pour se raccorder à la série de la Banque mondiale en supposant qu'elle a évolué comme les 15-64 ans l'année du raccord. Le taux de chômage d'avant 1991 vient aussi de l'OCDE, multiplié par l'écart entre les deux sources en 1991. Les changements de méthode antérieurs de l'OCDE (en 1974 et 1981 pour la France, par exemple) ne sont pas corrigés. Pour l'Allemagne d'avant 1990, elle suit l'évolution de l'Allemagne de l'Ouest. La part revenant aux travailleurs comprend les salaires, les cotisations sociales et une estimation du revenu du travail des indépendants&nbsp;; elle est rapportée au PIB, un peu plus large que la valeur ajoutée car il inclut les taxes sur les produits, et s'arrête en 2023. Ce qui reste au travailleur est corrigé des prix du PIB, pas des prix à la consommation&nbsp;: ce n'est pas exactement du pouvoir d'achat, et les impôts et cotisations n'en sont pas déduits. Dans certains pays (l'Irlande notamment), l'activité comptable des multinationales gonfle le PIB.</p>
   </footer>
 
   <script src="productivity-engine.js"></script>

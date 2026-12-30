@@ -14,15 +14,15 @@ Le calcul tourne dans le navigateur (`docs/engine.js`, même logique que le mote
 
 `docs/productivite.html` suit l'argent disponible par personne, année par année :
 
-> argent par personne = production d'un actif ÷ personnes qu'il fait vivre, lui compris (population / actifs)
+> argent par personne = production d'un travailleur ÷ personnes qu'il fait vivre, lui compris (population / travailleurs)
 
 Il dépend donc de la productivité et du nombre de personnes à charge. Un graphique isole l'effet des charges, en comparant avec un nombre de personnes resté celui de l'année de départ.
 
-Deux définitions des actifs : **population active** (en emploi et chômeurs, à partir de 1990, prolongée jusqu'à 1960 au plus tôt pour les pays suivis par l'OCDE) ou **15-64 ans** (à partir de 1960). Les personnes à charge sont le reste de la population. Limites : les heures travaillées ne sont pas prises en compte, et les chômeurs comptent comme actifs.
+Deux définitions des travailleurs : **personnes en emploi** (population active moins les chômeurs, à partir de 1991, prolongée jusqu'à 1960 au plus tôt pour les pays suivis par l'OCDE) ou **15-64 ans** (à partir de 1960). Les personnes à charge sont le reste de la population : avec les personnes en emploi, les chômeurs en font partie. Limite : les heures travaillées ne sont pas prises en compte.
 
-Avant 1990, la population active vient de l'OCDE. Elle est mise à l'échelle par un coefficient unique par pays, calculé au raccord : entre la dernière année OCDE (1989) et la première année Banque mondiale (1990), on suppose qu'elle a évolué comme les 15-64 ans. Ces années sont en pointillés sur les graphiques et étiquetées dans le tableau et le CSV. Les ruptures de méthode antérieures de l'OCDE ne sont pas corrigées.
+Avant 1990, la population active vient de l'OCDE. Elle est mise à l'échelle par un coefficient unique par pays, calculé au raccord : entre la dernière année OCDE (1989) et la première année Banque mondiale (1990), on suppose qu'elle a évolué comme les 15-64 ans. Le taux de chômage d'avant 1991 vient aussi de l'OCDE (chômeurs / population active), multiplié par l'écart entre les deux sources en 1991. Ces années sont en pointillés sur les graphiques et étiquetées dans le tableau et le CSV. Les ruptures de méthode antérieures de l'OCDE ne sont pas corrigées.
 
-Un sélecteur bascule toute la page (chiffres, courbes, tableau, classement des pays) entre deux points de vue : **toute la production**, ou **ce qui reste au travailleur**. Dans le second cas, on retire chaque année du PIB la part qui ne rémunère pas le travail : PIB × part du travail / actifs. Le classement des pays porte sur la hausse de l'argent disponible par personne, ou de la production par actif. La part du travail vient de la [Penn World Table 11.0](https://www.rug.nl/ggdc/productivity/pwt/) (CC BY 4.0), lue sur [DataHub](https://datahub.io/core/penn-world-table), et couvre 1950-2023. Quand cette source prolonge une valeur à l'identique faute d'observation, ces années sont en pointillés et marquées « ≈ ».
+Un sélecteur bascule toute la page (chiffres, courbes, tableau, classement des pays) entre deux points de vue : **toute la production**, ou **ce qui reste au travailleur**. Dans le second cas, on retire chaque année du PIB la part qui ne rémunère pas le travail : PIB × part du travail / travailleurs. Le classement des pays porte sur la hausse de l'argent disponible par personne, ou de la production par travailleur. La part du travail vient de la [Penn World Table 11.0](https://www.rug.nl/ggdc/productivity/pwt/) (CC BY 4.0), lue sur [DataHub](https://datahub.io/core/penn-world-table), et couvre 1950-2023. Quand cette source prolonge une valeur à l'identique faute d'observation, ces années sont en pointillés et marquées « ≈ ».
 
 Les données viennent de la Banque mondiale, de l'OCDE et de DataHub (sans clé API) et sont retéléchargées à chaque publication. En local : `portfolio-sim export-productivity`.
 

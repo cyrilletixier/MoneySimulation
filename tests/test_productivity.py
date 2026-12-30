@@ -25,11 +25,11 @@ def reponse(valeurs, pages=1):
 
 
 def csv_ocde(*lignes):
-    return "\n".join(["DATAFLOW,REF_AREA,TIME_PERIOD,OBS_VALUE,OBS_STATUS,UNIT_MULT",
-                      *(f"X,{pays},{an},{valeur},A,3" for pays, an, valeur in lignes)])
+    return "\n".join(["DATAFLOW,REF_AREA,MEASURE,TIME_PERIOD,OBS_VALUE,OBS_STATUS,UNIT_MULT",
+                      *(f"X,{pays},{mesure},{an},{valeur},A,3" for pays, mesure, an, valeur in lignes)])
 
 
-OCDE = csv_ocde(("FRA", 2000, 4.5), ("NZL", 2000, 1))
+OCDE = csv_ocde(("FRA", "LF", 2000, 4.5), ("FRA", "UNE", 2000, 0.5), ("NZL", "LF", 2000, 1))
 
 
 PWT = 'countrycode,country,year,labsh\nFRA,France,2000,0.6401652098\nFRA,France,2001,\nHKG,"China, Hong Kong SAR",2000,0.5\n'
@@ -58,6 +58,7 @@ def test_export_garde_les_series_brutes_et_les_trous(monkeypatch, tmp_path):
     out = tmp_path / "p.json"
     reponses = {i: reponse(COMPLET) for i in INDICATORS.values()}
     reponses[INDICATORS["labor_force"]] = reponse({("FRA", 2001): 5, ("DEU", 2000): 9})
+    reponses[INDICATORS["unemployment"]] = reponse({("FRA", 2001): 9.13449, ("DEU", 2000): 7})
     urls = simuler(monkeypatch, reponses)
     payload = export_productivity(out, countries=PAYS)
     assert json.loads(out.read_text(encoding="utf-8")) == payload
@@ -68,6 +69,8 @@ def test_export_garde_les_series_brutes_et_les_trous(monkeypatch, tmp_path):
     assert fra["labor_force"] == [None, 5]
     assert payload["countries"]["DEU"]["years"] == [2000]
     assert fra["labor_force_oecd"] == [4500, None]  # brute, sans mise à l'échelle
+    assert fra["unemployed_oecd"] == [500, None]
+    assert fra["unemployment"] == [None, 9.134]
     assert "labor_force_oecd" not in payload["countries"]["DEU"]
     assert fra["labor_share"] == [0.640165, None]
     assert "labor_share" not in payload["countries"]["DEU"]
@@ -100,16 +103,18 @@ def test_sources_facultatives_indisponibles_n_empeche_pas_l_export(monkeypatch, 
     assert out.exists()
     assert "labor_force_oecd" not in payload["countries"]["FRA"]
     assert payload["source"] == "Banque mondiale"
-    assert payload["warnings"] == ["Population active avant 1990 ignorée : coupure", "Part du travail ignorée : panne"]
+    assert payload["warnings"] == ["Emploi avant 1991 ignoré : coupure", "Part du travail ignorée : panne"]
 
 
 def test_parse_oecd_zero_vide_et_doublons():
-    texte = "\ufeff" + csv_ocde(("GBR", 1955, 0), ("GBR", 1956, 23.5), ("GBR", 1956, 23.5), ("USA", 1956, ""))
-    assert parse_oecd(texte) == {"GBR": {1956: 23500}}
+    texte = "\ufeff" + csv_ocde(("GBR", "LF", 1955, 0), ("GBR", "LF", 1956, 23.5), ("GBR", "LF", 1956, 23.5),
+                                 ("GBR", "UNE", 1956, 0.5), ("USA", "LF", 1956, ""))
+    assert parse_oecd(texte) == {"LF": {"GBR": {1956: 23500}}, "UNE": {"GBR": {1956: 500}}}
 
 
-@pytest.mark.parametrize("texte", ["<html>", "", csv_ocde(), csv_ocde(("FRA", 1960, "x")),
-                                   csv_ocde(("FRA", 1960, 1), ("FRA", 1960, 2))])
+@pytest.mark.parametrize("texte", ["<html>", "", csv_ocde(), csv_ocde(("FRA", "LF", 1960, "x")),
+                                   csv_ocde(("FRA", "LF", 1960, 1), ("FRA", "LF", 1960, 2)),
+                                   csv_ocde(("FRA", "LF", 1960, 1))])
 def test_parse_oecd_inexploitable(texte):
     with pytest.raises(DataError, match="OCDE"):
         parse_oecd(texte)
