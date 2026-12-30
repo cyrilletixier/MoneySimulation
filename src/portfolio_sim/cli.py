@@ -190,6 +190,20 @@ def cmd_export(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_export_productivity(args: argparse.Namespace) -> int:
+    from .productivity import export_productivity
+
+    try:
+        payload = export_productivity(args.out, retries=args.retries)
+    except DataError as exc:
+        print(f"Erreur : {exc}", file=sys.stderr)
+        return 1
+    for w in payload["warnings"]:
+        print(f"Avertissement : {w}", file=sys.stderr)
+    print(f"{len(payload['countries'])} pays écrits dans {args.out}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="portfolio-sim", description="Simulateur de portefeuille multi-actifs.")
     sub = p.add_subparsers(dest="command", required=True)
@@ -230,6 +244,12 @@ def main(argv: list[str] | None = None) -> int:
     e.add_argument("--no-cache", action="store_true", help="Désactive le cache (données toujours fraîches)")
     e.add_argument("--retries", type=int, default=3, help="Tentatives par actif en cas d'échec réseau")
     e.set_defaults(func=cmd_export)
+
+    pr = sub.add_parser("export-productivity",
+                        help="Télécharger PIB et population par pays (Banque mondiale) pour la page Productivité")
+    pr.add_argument("--out", default="docs/data/productivity.json", help="Fichier JSON de sortie")
+    pr.add_argument("--retries", type=int, default=3, help="Tentatives par série en cas d'échec réseau")
+    pr.set_defaults(func=cmd_export_productivity)
 
     args = p.parse_args(argv)
     return args.func(args)

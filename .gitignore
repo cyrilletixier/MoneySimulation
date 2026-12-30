@@ -9,3 +9,5 @@ dist/
 .cache/
 output/
 .coverage
+# téléchargé à chaque publication (portfolio-sim export-productivity)
+docs/data/productivity.json

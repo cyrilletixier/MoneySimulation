@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Productivité d'un pays</title>
+  <meta name="description" content="Évolution de la productivité d'un pays, de sa population active et des personnes à charge, d'après les données de la Banque mondiale.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%230f6b66%27/%3E%3Cpath d=%27M5 24l7-8 5 4 10-12%27 fill=%27none%27 stroke=%27white%27 stroke-width=%273%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="wrap">
+      <nav class="nav" aria-label="Pages du site"><a href="index.html">Portefeuille</a><a href="productivite.html" aria-current="page">Productivité</a></nav>
+      <h1>Productivité d'un pays</h1>
+      <p class="lede">Chaque actif produit-il assez de plus pour faire vivre les personnes à charge&nbsp;? Comparez la production par actif au poids des inactifs, année par année.</p>
+    </div>
+  </header>
+
+  <main class="wrap layout">
+    <form id="form" class="panel controls" autocomplete="off">
+      <h2>Paramètres</h2>
+      <div class="field">
+        <label for="country">Pays étudié</label>
+        <div class="compare"><i style="background:var(--s1)"></i><select id="country"></select></div>
+      </div>
+      <div class="field">
+        <span class="lbl">Comparer à</span>
+        <div class="compare">
+          <i style="background:var(--s2)"></i><select id="vs1" aria-label="Premier pays de comparaison"></select>
+          <i style="background:var(--s3)"></i><select id="vs2" aria-label="Deuxième pays de comparaison"></select>
+          <i style="background:var(--s4)"></i><select id="vs3" aria-label="Troisième pays de comparaison"></select>
+        </div>
+      </div>
+      <div class="field">
+        <label for="basis">Qui compte comme actif&nbsp;?</label>
+        <select id="basis">
+          <option value="active">Population active</option>
+          <option value="age">Personnes de 15 à 64 ans</option>
+        </select>
+      </div>
+      <p class="hint">Population active : en emploi ou au chômage. Les 15-64 ans offrent un historique plus long.</p>
+      <div class="row2">
+        <div class="field"><label for="from">De</label><select id="from"></select></div>
+        <div class="field"><label for="to">À</label><select id="to"></select></div>
+      </div>
+      <p id="range-hint" class="hint"></p>
+    </form>
+
+    <section class="results">
+      <div id="status" class="status" role="status" hidden></div>
+      <div id="output" hidden>
+        <div id="kpis" class="kpis"></div>
+        <div class="panel reading"><h2>Lecture</h2><p id="reading" aria-live="polite"></p></div>
+
+        <div class="panel chart-panel">
+          <div class="panel-head"><h2>Productivité par actif</h2><div id="legend-prod" class="legend"></div></div>
+          <p class="chart-note">PIB hors inflation divisé par le nombre d'actifs, base 100 la première année.</p>
+          <div id="chart-prod" class="chart"></div>
+        </div>
+
+        <div class="panel chart-panel">
+          <div class="panel-head"><h2>Personnes à charge pour 100 actifs</h2><div id="legend-dep" class="legend"></div></div>
+          <p class="chart-note">Tous ceux qui ne sont pas comptés comme actifs&nbsp;: enfants, étudiants, retraités, personnes sans emploi qui n'en cherchent pas.</p>
+          <div id="chart-dep" class="chart"></div>
+        </div>
+
+        <div class="panel chart-panel">
+          <div class="panel-head"><h2 id="title-decomp"></h2><div id="legend-decomp" class="legend"></div></div>
+          <p class="chart-note">PIB par habitant = productivité par actif × part des actifs dans la population. Base 100 la première année.</p>
+          <div id="chart-decomp" class="chart"></div>
+        </div>
+
+        <div class="panel table-panel">
+          <div class="panel-head">
+            <h2 id="title-table"></h2>
+            <div class="actions">
+              <button type="button" id="copy-link" class="btn">Copier le lien</button>
+              <button type="button" id="export-csv" class="btn">Exporter en CSV</button>
+            </div>
+          </div>
+          <div class="table-scroll" tabindex="0" role="region" aria-labelledby="title-table"><table id="table"></table></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap foot">
+    <p id="data-note"></p>
+    <p>Limites&nbsp;: la productivité est mesurée par actif et non par heure travaillée, donc une baisse de la durée du travail la réduit. Avec la population active, les chômeurs comptent comme actifs&nbsp;: une hausse du chômage fait baisser la productivité affichée. Le PIB est en dollars constants de 2015, convertis au taux de change de 2015&nbsp;: les évolutions se comparent bien entre pays, les niveaux moins bien. Dans certains pays (l'Irlande notamment), l'activité comptable des multinationales gonfle le PIB.</p>
+  </footer>
+
+  <script src="productivity-engine.js"></script>
+  <script src="productivity.js"></script>
+</body>
+</html>
