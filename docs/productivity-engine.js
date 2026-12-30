@@ -1,25 +1,30 @@
 /* Calculs de la page « Productivité » (navigateur : window.ProductivityEngine ; Node : require).
  *
  * Ce que la page suit, chaque année : l'argent disponible par personne.
- *   un actif produit P, et fait vivre N personnes, lui compris (N = population / actifs) ;
+ *   un travailleur produit P, et fait vivre N personnes, lui compris (N = population / travailleurs) ;
  *   chacun dispose donc de P / N. Exemple : 40 000 produits pour 3 personnes = 13 333 chacun.
- * Personnes à charge = population totale − actifs.
+ * Travailleurs = personnes en emploi = population active − chômeurs.
+ * Personnes à charge = population totale − travailleurs : les chômeurs en font partie.
  *
  * Deux points de vue :
  *   total  : toute la production (PIB) ;
  *   worker : ce qui en reste aux travailleurs. Chaque année, on retire du PIB la part qui ne rémunère pas
  *            le travail : PIB × part du travail. Le partage entre les N personnes est le même.
  *
- * Population active avant 1990 : la série de la Banque mondiale est prolongée vers le passé par celle de
- * l'OCDE, mise à l'échelle (voir extendLaborForce). Ces années sont marquées « reconstructed ». */
+ * Avant 1990 (population active) et 1991 (chômage), les séries de la Banque mondiale sont prolongées vers le
+ * passé par celles de l'OCDE, mises à l'échelle (voir extendLaborForce et unemploymentRates). Ces années sont
+ * marquées « reconstructed ». */
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory();
   else root.ProductivityEngine = factory();
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  // définition des actifs -> série du fichier de données
-  const BASES = { active: "labor_force", age: "working_age" };
+  // qui compte comme travailleur -> { values, linkIndex } ; les années avant linkIndex sont reconstituées
+  const BASES = {
+    employed: (country) => employment(country),
+    age: (country) => ({ values: country.working_age, linkIndex: 0 }),
+  };
 
   /** Population active : Banque mondiale, puis OCDE raccordée pour les années antérieures.
    * Les niveaux des deux sources diffèrent (définitions), et la série de l'OCDE change souvent de méthode
@@ -36,6 +41,30 @@
     }
     const ratio = own[first] / (old[last] * (age[first] / age[last]));
     return { values: own.map((v, i) => (i < first ? (old[i] > 0 ? old[i] * ratio : null) : v)), linkIndex: first };
+  }
+
+  /** Taux de chômage (entre 0 et 1) : Banque mondiale, puis OCDE (chômeurs / population active) pour les
+   * années antérieures. Les deux sources couvrent la première année de la Banque mondiale (1991) : le taux
+   * de l'OCDE est multiplié par l'écart constaté cette année-là, donc le raccord ne crée pas de saut. */
+  function unemploymentRates(country) {
+    const own = country.unemployment.map((v) => (v === null ? null : v / 100));
+    const { unemployed_oecd: jobless, labor_force_oecd: force } = country;
+    const old = own.map((_, i) => (jobless && force && jobless[i] > 0 && force[i] > 0 ? jobless[i] / force[i] : null));
+    const first = own.findIndex((v) => v > 0);
+    if (first < 1 || !old[first]) return { values: own, linkIndex: 0 };
+    const ratio = own[first] / old[first];
+    return { values: own.map((v, i) => (i < first ? old[i] && old[i] * ratio : v)), linkIndex: first };
+  }
+
+  /** Personnes en emploi = population active × (1 − taux de chômage). */
+  function employment(country) {
+    const force = extendLaborForce(country), rate = unemploymentRates(country);
+    const known = (i) => force.values[i] > 0 && rate.values[i] !== null;
+    return {
+      values: country.years.map((_, i) => (known(i) ? force.values[i] * (1 - rate.values[i]) : null)),
+      unemployed: country.years.map((_, i) => (known(i) ? force.values[i] * rate.values[i] : null)),
+      linkIndex: Math.max(force.linkIndex, rate.linkIndex),
+    };
   }
 
   /** Part du travail dans le PIB. La Penn World Table prolonge à l'identique, vers le passé et vers le
@@ -55,15 +84,14 @@
 
   /** Une ligne par année où toutes les séries nécessaires existent ; les autres années sont ignorées.
    * `output` est la production retenue selon le point de vue ; productivity et perCapita en découlent.
-   * perCapita est la production partagée entre toutes les personnes que les actifs font vivre.
-   * reconstructed : population active reconstituée ; shareEstimated : part du travail non observée. */
+   * perCapita est la production partagée entre toutes les personnes que les travailleurs font vivre.
+   * reconstructed : nombre de travailleurs reconstitué ; shareEstimated : part du travail non observée. */
   function rows(country, basis, view = "total") {
-    const { values: actives, linkIndex } =
-      basis === "active" ? extendLaborForce(country) : { values: country[BASES[basis]], linkIndex: 0 };
+    const { values: workers, unemployed, linkIndex } = BASES[basis](country);
     const shares = laborShares(country);
     const out = [];
     country.years.forEach((year, i) => {
-      const gdp = country.gdp[i], population = country.population[i], active = actives[i];
+      const gdp = country.gdp[i], population = country.population[i], active = workers[i];
       if (!(gdp > 0 && population > 0 && active > 0)) return;
       const share = shares[i];
       if (view === "worker" && !share) return;
@@ -71,10 +99,11 @@
       const dependents = population - active;
       out.push({
         year, output, population, active, dependents,
+        unemployed: unemployed ? unemployed[i] : null, // compris dans dependents
         reconstructed: i < linkIndex,
         productivity: output / active,
         perCapita: output / population,
-        supported: population / active, // personnes qu'un actif fait vivre, lui compris
+        supported: population / active, // personnes qu'un travailleur fait vivre, lui compris
         laborShare: share && share.value,
         shareEstimated: view === "worker" && share.estimated,
       });
@@ -102,7 +131,7 @@
       productivity: change("productivity"),
       perCapita: change("perCapita"),
       supported: change("supported"),
-      // argent disponible la dernière année si un actif faisait toujours vivre autant de personnes qu'au départ
+      // argent disponible la dernière année si un travailleur faisait toujours vivre autant de personnes qu'au départ
       heldConstant: b.productivity / a.supported,
     };
   }
@@ -110,7 +139,7 @@
   const AGGREGATES = ["EMU", "WLD"]; // ni la zone euro ni le monde ne sont classés parmi les pays
 
   /** Classement des pays par croissance entre deux années, selon le point de vue. `measure` :
-   * perCapita (argent disponible par personne) ou productivity (production par actif).
+   * perCapita (argent disponible par personne) ou productivity (production par travailleur).
    * `estimated` : une des deux bornes repose sur une part du travail non observée. */
   function ranking(countries, basis, view, from, to, measure = "perCapita") {
     const items = [], missing = [];
@@ -130,5 +159,5 @@
     return { items, missing };
   }
 
-  return { BASES, extendLaborForce, laborShares, ranking, rows, commonYears, summary };
+  return { BASES, extendLaborForce, unemploymentRates, laborShares, ranking, rows, commonYears, summary };
 });

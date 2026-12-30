@@ -8,9 +8,9 @@
 | `src/portfolio_sim/providers/` | Sources de données : Yahoo Finance, FRED, CSV, synthétique |
 | `docs/` | Site statique ; `docs/engine.js` reprend le calcul du moteur Python |
 | `docs/data/prices.json` | Prix lus par le site, régénérés entièrement à chaque publication |
-| `src/portfolio_sim/productivity.py` | Export des séries par pays de la Banque mondiale (PIB, population totale, active, 15-64 ans) de l'OCDE (population active avant 1990) et de la Penn World Table via DataHub (part du travail) |
+| `src/portfolio_sim/productivity.py` | Export des séries par pays de la Banque mondiale (PIB, population totale, active, 15-64 ans, chômage) de l'OCDE (population active et chômeurs avant 1991) et de la Penn World Table via DataHub (part du travail) |
 | `docs/productivite.html`, `docs/productivity.js` | Page « Productivité d'un pays » ; les réglages sont conservés dans l'adresse de la page |
-| `docs/productivity-engine.js` | Calculs de cette page (production par actif, personnes à faire vivre, argent disponible par personne) raccord OCDE / Banque mondiale points de vue (toute la production, ou part laissée aux travailleurs) et classement ; seule implémentation, sans équivalent Python |
+| `docs/productivity-engine.js` | Calculs de cette page (personnes en emploi, production par travailleur, personnes à faire vivre dont les chômeurs, argent disponible par personne) raccord OCDE / Banque mondiale points de vue (toute la production, ou part laissée aux travailleurs) et classement ; seule implémentation, sans équivalent Python |
 | `docs/data/productivity.json` | Séries brutes par pays, non versionnées, régénérées entièrement à chaque publication |
 
 ## Intégration continue
@@ -26,7 +26,7 @@
 - Prix d'un actif indisponible : l'export échoue et rien n'est publié.
 - Inflation ou historique long indisponible : le site est publié sans cette série, avec un avertissement visible dans GitHub Actions.
 - Banque mondiale indisponible : le site est publié, la page Productivité indique que les données manquent, avec le même avertissement.
-- OCDE indisponible : la page est publiée, la population active commence en 1990, avec le même avertissement.
+- OCDE indisponible : la page est publiée, l'emploi commence en 1991, avec le même avertissement.
 - Part du travail indisponible (DataHub) : la page est publiée sans le point de vue du travailleur, avec le même avertissement.
 - Année absente à la source pour un pays : elle est ignorée, jamais interpolée.
 - Aucune donnée n'est corrigée à la main : chaque publication retélécharge tout.
