@@ -10,7 +10,7 @@
 | `docs/data/prices.json` | Prix lus par le site, régénérés entièrement à chaque publication |
 | `src/portfolio_sim/productivity.py` | Export des séries par pays de la Banque mondiale (PIB, population totale, active, 15-64 ans) de l'OCDE (population active avant 1990) et de la Penn World Table via DataHub (part du travail) |
 | `docs/productivite.html`, `docs/productivity.js` | Page « Productivité d'un pays » ; les réglages sont conservés dans l'adresse de la page |
-| `docs/productivity-engine.js` | Calculs de cette page (productivité, personnes à charge, niveau de vie) raccord OCDE / Banque mondiale points de vue (toute la production, ou part laissée aux travailleurs) et classement ; seule implémentation, sans équivalent Python |
+| `docs/productivity-engine.js` | Calculs de cette page (production par actif, personnes à faire vivre, argent disponible par personne) raccord OCDE / Banque mondiale points de vue (toute la production, ou part laissée aux travailleurs) et classement ; seule implémentation, sans équivalent Python |
 | `docs/data/productivity.json` | Séries brutes par pays, non versionnées, régénérées entièrement à chaque publication |
 
 ## Intégration continue

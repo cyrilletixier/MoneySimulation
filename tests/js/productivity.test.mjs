@@ -24,30 +24,34 @@ test("rows : une année incomplète est ignorée, jamais interpolée", () => {
 test("rows : actifs + personnes à charge = population", () => {
   const r = P.rows(france, "active")[0];
   assert.equal(r.active + r.dependents, r.population);
-  approx(r.dependentsPer100, 126.6039, 1e-3);
+  approx(r.supported, 2.266039, 1e-5);
   approx(r.productivity, 64542.5, 1);
 });
 
-test("summary : productivité × part des actifs = PIB par habitant", () => {
+test("argent par personne = production d'un actif / personnes qu'il fait vivre", () => {
+  // 40 000 produits par actif, 3 personnes à faire vivre : 13 333 chacun
+  const c = { years: [2000, 2010], gdp: [4e6, 4e6], population: [300, 200], labor_force: [100, 100] };
+  const [a] = P.rows(c, "active");
+  assert.equal(a.productivity, 40000);
+  assert.equal(a.supported, 3);
+  approx(a.perCapita, 40000 / 3);
+  const s = P.summary(P.rows(c, "active"));
+  approx(s.productivity.total, 0); // même production,
+  approx(s.perCapita.total, 0.5); // mais moins de personnes à charge
+  approx(s.heldConstant, 40000 / 3);
+});
+
+test("summary : évolution réelle de la France", () => {
   const s = P.summary(P.rows(france, "active"));
   assert.equal(s.years, 33);
-  approx((1 + s.productivity.total) * (1 + s.activeShare.total), 1 + s.perCapita.total);
+  approx((1 + s.productivity.total) / (1 + s.supported.total), 1 + s.perCapita.total);
   approx(Math.pow(1 + s.productivity.annual, 33), 1 + s.productivity.total);
   approx(s.productivity.total, 0.3286, 1e-3);
 });
 
-test("summary : productivité requise quand les charges augmentent", () => {
-  const c = { years: [2000, 2010], gdp: [100, 100], population: [100, 100], labor_force: [50, 40] };
-  const s = P.summary(P.rows(c, "active"));
-  approx(s.required, 0.25);
-  approx(s.productivity.total, 0.25);
-  approx(s.perCapita.total, 0);
-});
-
-test("commonYears et index100", () => {
+test("commonYears", () => {
   assert.deepEqual(P.commonYears([[{ year: 1 }, { year: 2 }, { year: 3 }], [{ year: 2 }, { year: 3 }, { year: 4 }]]), [2, 3]);
   assert.deepEqual(P.commonYears([]), []);
-  assert.deepEqual(P.index100([50, 75]), [100, 150]);
 });
 
 // France : Banque mondiale (1990) et OCDE (1960, 1989), valeurs réelles
@@ -98,7 +102,7 @@ test("rows : le point de vue du travailleur retire chaque année la part qui ne 
   approx(l[2].productivity, 0.6); // +20 % de production, entièrement absorbés par la baisse de la part
   const s = P.summary(l);
   approx(s.productivity.total, 0);
-  approx((1 + s.productivity.total) * (1 + s.activeShare.total), 1 + s.perCapita.total);
+  approx((1 + s.productivity.total) / (1 + s.supported.total), 1 + s.perCapita.total);
   approx(P.summary(P.rows(c, "active").slice(0, 3)).productivity.total, 0.2);
 });
 
@@ -126,11 +130,11 @@ test("ranking : par personne supportée, l'actif compris", () => {
     A: { label: "A", years: [2000, 2010], gdp: [100, 120], population: [100, 100], labor_force: [50, 60] }, // 2 puis 1,67 personnes
     B: { label: "B", years: [2000, 2010], gdp: [100, 110], population: [100, 100], labor_force: [50, 50] },
   };
-  const parActif = P.ranking(c, "active", "total", 2000, 2010);
+  const parActif = P.ranking(c, "active", "total", 2000, 2010, "productivity");
   assert.deepEqual(parActif.items.map((x) => x.code), ["B", "A"]);
-  const [a] = P.ranking(c, "active", "total", 2000, 2010, "perCapita").items;
+  const [a] = P.ranking(c, "active", "total", 2000, 2010).items;
   assert.equal(a.code, "A");
   assert.equal(a.supported[0], 2);
-  approx(a.level, 120 / 60 / a.supported[1]);
+  approx(a.levels[1], 120 / 60 / a.supported[1]);
   approx(a.total, 0.2);
 });
