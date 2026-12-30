@@ -46,8 +46,8 @@
     });
     const day = (s) => new Date(s).toLocaleDateString("fr-FR", { timeZone: "UTC" });
     $("data-note").textContent =
-      `Données : Banque mondiale (${Object.values(data.indicators).join(", ")}), ` +
-      (data.source_updated ? `mises à jour à la source le ${day(data.source_updated)}, ` : "") +
+      `Données : ${data.source} (${Object.values(data.indicators).join(", ")}), ` +
+      (data.source_updated ? `mises à jour par la Banque mondiale le ${day(data.source_updated)}, ` : "") +
       `téléchargées le ${day(data.generated)}.`;
     readHash();
     $("form").addEventListener("submit", (e) => e.preventDefault());
@@ -113,7 +113,10 @@
     fillYears("from", years.slice(0, -1), years[0]);
     fillYears("to", years.slice(1), years[years.length - 1]);
     const from = Number($("from").value), to = Number($("to").value);
-    $("range-hint").textContent = `Données disponibles de ${years[0]} à ${years[years.length - 1]} pour cette sélection.`;
+    const latest = series.reduce((a, b) => (b.list[0].year > a.list[0].year ? b : a));
+    const limited = series.some((c) => c.list[0].year < latest.list[0].year);
+    $("range-hint").textContent = `Données disponibles de ${years[0]} à ${years[years.length - 1]} pour cette sélection` +
+      (limited ? ` (début limité par : ${latest.label}).` : ".");
     if (from >= to) return showStatus("L'année de fin doit être postérieure à l'année de départ.");
 
     const kept = new Set(years.filter((y) => y >= from && y <= to));
@@ -126,11 +129,22 @@
     renderKpis(s);
     $("reading").textContent = reading(main.label, s, basis);
     const x = main.list.map((r) => r.year);
-    const lines = (fn) => series.map((c) => ({ label: c.label, color: c.color, values: fn(c.list) }));
+    // rang de la première année mesurée : avant, le tracé est en pointillés
+    const measuredFrom = (list) => list.filter((r) => r.reconstructed).length;
+    const lines = (fn) => series.map((c) => ({ label: c.label, color: c.color, values: fn(c.list), from: measuredFrom(c.list) }));
+    const recon = series.filter((c) => measuredFrom(c.list));
+    $("recon-note").hidden = !recon.length;
+    if (recon.length) {
+      $("recon-note").textContent = `En pointillés : population active reconstituée avec les données de l'OCDE (${recon
+        .map((c) => `${c.label} jusqu'en ${c.list[measuredFrom(c.list) - 1].year}`).join(", ")}). Approximation, à lire en tendance.`;
+    }
     drawLines("prod", x, lines((l) => E.index100(l.map((r) => r.productivity))), 100, "Productivité par actif, base 100");
     drawLines("dep", x, lines((l) => l.map((r) => r.dependentsPer100)), null, "Personnes à charge pour 100 actifs");
     $("title-decomp").textContent = `D'où vient le niveau de vie : ${main.label}`;
-    const part = (label, color, key) => ({ label, color, values: E.index100(main.list.map((r) => r[key])) });
+    const part = (label, color, key) => ({
+      label, color, values: E.index100(main.list.map((r) => r[key])),
+      from: key === "perCapita" ? 0 : measuredFrom(main.list), // le PIB par habitant ne dépend pas des actifs
+    });
     drawLines("decomp", x, [
       part("PIB par habitant", COLORS[0], "perCapita"),
       part("Productivité par actif", COLORS[1], "productivity"),
@@ -148,7 +162,7 @@
       kpi("Productivité par actif", pct(s.productivity.total), rate(s.productivity), signClass(s.productivity.total)),
       kpi("PIB par habitant", pct(s.perCapita.total), rate(s.perCapita), signClass(s.perCapita.total)),
       kpi("À charge pour 100 actifs", num(s.to.dependentsPer100), `contre ${num(s.from.dependentsPer100)} en ${s.from.year}`),
-      kpi("Actifs / à charge", `${millions(s.to.active)} / ${millions(s.to.dependents)}`,
+      kpi("Actifs / à charge", `${num(s.to.active / 1e6, 1)} / ${millions(s.to.dependents)}`,
         `${pct(s.to.active / s.from.active - 1)} / ${pct(s.to.dependents / s.from.dependents - 1)} depuis ${s.from.year}`)
     );
   }
@@ -163,12 +177,17 @@
       `${burden} Au total, le PIB par habitant a ${move(s.perCapita.total)}.`;
   }
 
+  function sourceOf(r) {
+    return r.reconstructed ? "OCDE, raccordée" : "Banque mondiale";
+  }
+
   const COLUMNS = [
     ["Année", (r) => String(r.year), (r) => r.year],
     ["Population", (r) => millions(r.population), (r) => r.population],
     ["Actifs", (r) => millions(r.active), (r) => r.active],
     ["À charge", (r) => millions(r.dependents), (r) => r.dependents],
     ["À charge pour 100 actifs", (r) => num(r.dependentsPer100, 1), (r) => r.dependentsPer100],
+    ["Source des actifs", sourceOf, sourceOf],
     ["PIB par actif ($ 2015)", (r) => num(r.productivity), (r) => r.productivity],
     ["PIB par habitant ($ 2015)", (r) => num(r.perCapita), (r) => r.perCapita],
   ];
@@ -223,8 +242,12 @@
       svg.append(s("text", { class: "tick", x: X(y), y: H - 6, "text-anchor": "middle" }, y));
     }
     series.forEach((c) => {
-      const points = years.map((y, i) => `${X(y).toFixed(1)},${Y(c.values[i]).toFixed(1)}`).join(" ");
-      svg.append(s("polyline", { class: "serie", points, style: `stroke:${c.color}` }));
+      const points = years.map((y, i) => `${X(y).toFixed(1)},${Y(c.values[i]).toFixed(1)}`);
+      const trace = (cls, pts) => {
+        if (pts.length > 1) svg.append(s("polyline", { class: cls, points: pts.join(" "), style: `stroke:${c.color}` }));
+      };
+      trace("serie reconstructed", c.from ? points.slice(0, c.from + 1) : []);
+      trace("serie", points.slice(c.from));
     });
     // dernière valeur au bout de chaque ligne, sauf si deux étiquettes se touchent
     const ends = series.map((c) => c.values[c.values.length - 1]).sort((a, b) => b - a);
@@ -295,7 +318,7 @@
   // ---------- export / partage ----------
   function exportCsv() {
     if (!current) return;
-    const cell = (x) => String(Math.round(x * 100) / 100).replace(".", ",");
+    const cell = (x) => typeof x === "string" ? x : String(Math.round(x * 100) / 100).replace(".", ",");
     const lines = [
       COLUMNS.map((c) => c[0]).join(";"),
       ...current.list.map((r) => COLUMNS.map((c) => cell(c[2](r))).join(";")),

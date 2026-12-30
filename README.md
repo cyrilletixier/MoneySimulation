@@ -16,9 +16,11 @@ Le calcul tourne dans le navigateur (`docs/engine.js`, même logique que le mote
 
 > PIB par habitant = productivité par actif × part des actifs dans la population
 
-Deux définitions des actifs : **population active** (en emploi et chômeurs, à partir de 1990 environ) ou **15-64 ans** (à partir de 1960). Les personnes à charge sont le reste de la population. Limites : les heures travaillées ne sont pas prises en compte, et les chômeurs comptent comme actifs.
+Deux définitions des actifs : **population active** (en emploi et chômeurs, à partir de 1990, prolongée jusqu'à 1960 au plus tôt pour les pays suivis par l'OCDE) ou **15-64 ans** (à partir de 1960). Les personnes à charge sont le reste de la population. Limites : les heures travaillées ne sont pas prises en compte, et les chômeurs comptent comme actifs.
 
-Les données viennent de la Banque mondiale (sans clé API) et sont retéléchargées à chaque publication. En local : `portfolio-sim export-productivity`.
+Avant 1990, la population active vient de l'OCDE. Elle est mise à l'échelle par un coefficient unique par pays, calculé au raccord : entre la dernière année OCDE (1989) et la première année Banque mondiale (1990), on suppose qu'elle a évolué comme les 15-64 ans. Ces années sont en pointillés sur les graphiques et étiquetées dans le tableau et le CSV. Les ruptures de méthode antérieures de l'OCDE ne sont pas corrigées.
+
+Les données viennent de la Banque mondiale et de l'OCDE (sans clé API) et sont retéléchargées à chaque publication. En local : `portfolio-sim export-productivity`.
 
 ### Publier sur GitHub Pages (une fois)
 
