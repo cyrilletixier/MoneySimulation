@@ -39,7 +39,7 @@
           <option value="age">Personnes de 15 à 64 ans</option>
         </select>
       </div>
-      <p class="hint">Population active : en emploi ou au chômage. Les 15-64 ans offrent un historique plus long.</p>
+      <p class="hint">Population active : en emploi ou au chômage. Avant 1990, elle est reconstituée avec les données de l'OCDE, pour les pays qui en ont.</p>
       <div class="row2">
         <div class="field"><label for="from">De</label><select id="from"></select></div>
         <div class="field"><label for="to">À</label><select id="to"></select></div>
@@ -52,6 +52,8 @@
       <div id="output" hidden>
         <div id="kpis" class="kpis"></div>
         <div class="panel reading"><h2>Lecture</h2><p id="reading" aria-live="polite"></p></div>
+
+        <p id="recon-note" class="recon-note" hidden></p>
 
         <div class="panel chart-panel">
           <div class="panel-head"><h2>Productivité par actif</h2><div id="legend-prod" class="legend"></div></div>
@@ -87,7 +89,7 @@
 
   <footer class="wrap foot">
     <p id="data-note"></p>
-    <p>Limites&nbsp;: la productivité est mesurée par actif et non par heure travaillée, donc une baisse de la durée du travail la réduit. Avec la population active, les chômeurs comptent comme actifs&nbsp;: une hausse du chômage fait baisser la productivité affichée. Le PIB est en dollars constants de 2015, convertis au taux de change de 2015&nbsp;: les évolutions se comparent bien entre pays, les niveaux moins bien. Dans certains pays (l'Irlande notamment), l'activité comptable des multinationales gonfle le PIB.</p>
+    <p>Limites&nbsp;: la productivité est mesurée par actif et non par heure travaillée, donc une baisse de la durée du travail la réduit. Avec la population active, les chômeurs comptent comme actifs&nbsp;: une hausse du chômage fait baisser la productivité affichée. Le PIB est en dollars constants de 2015, convertis au taux de change de 2015&nbsp;: les évolutions se comparent bien entre pays, les niveaux moins bien. Avant 1990, la population active vient de l'OCDE, mise à l'échelle pour se raccorder à la série de la Banque mondiale en supposant qu'elle a évolué comme les 15-64 ans l'année du raccord&nbsp;; les changements de méthode antérieurs de l'OCDE (en 1974 et 1981 pour la France, par exemple) ne sont pas corrigés. Pour l'Allemagne d'avant 1990, elle suit l'évolution de l'Allemagne de l'Ouest. Dans certains pays (l'Irlande notamment), l'activité comptable des multinationales gonfle le PIB.</p>
   </footer>
 
   <script src="productivity-engine.js"></script>

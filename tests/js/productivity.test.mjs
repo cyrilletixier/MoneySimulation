@@ -49,3 +49,31 @@ test("commonYears et index100", () => {
   assert.deepEqual(P.commonYears([]), []);
   assert.deepEqual(P.index100([50, 75]), [100, 150]);
 });
+
+// France : Banque mondiale (1990) et OCDE (1960, 1989), valeurs réelles
+const longue = {
+  years: [1959, 1960, 1989, 1990],
+  gdp: [null, 510927948959, 1, 1630899060963],
+  population: [null, 47412964, 58000000, 58261012],
+  labor_force: [null, null, null, 25871210],
+  labor_force_oecd: [18836000, 18838000, 23786000, 24953460],
+  working_age: [null, 29388216, 38225189, 38381939],
+};
+
+test("extendLaborForce : raccord sans saut, évolutions de l'OCDE conservées", () => {
+  const { values, linkIndex } = P.extendLaborForce(longue);
+  assert.equal(linkIndex, 3);
+  assert.equal(values[3], 25871210);
+  approx(values[3] / values[2], 38381939 / 38225189); // évolue comme les 15-64 ans au raccord
+  approx(values[2] / values[1], 23786000 / 18838000);
+  approx(values[1] / 1e6, 20.41, 0.01);
+  assert.deepEqual(P.rows(longue, "active").map((r) => [r.year, r.reconstructed]), [[1960, true], [1989, true], [1990, false]]);
+  assert.ok(P.rows(longue, "age").every((r) => !r.reconstructed));
+});
+
+test("extendLaborForce : pas de raccord sans l'année qui précède, ni sans données OCDE", () => {
+  const trou = { ...longue, labor_force_oecd: [18836000, 18838000, null, 24953460] };
+  assert.equal(P.extendLaborForce(trou).values, trou.labor_force);
+  const { labor_force_oecd, ...sans } = longue;
+  assert.deepEqual(P.rows(sans, "active").map((r) => r.year), [1990]);
+});

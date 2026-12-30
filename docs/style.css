@@ -247,3 +247,5 @@ td.total { font-weight: 650; }
 .chart .base { stroke: var(--muted); stroke-width: 1; }
 .chart .end { fill: var(--ink); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .tooltip .r b { font-weight: 650; }
+.recon-note { margin: 0 0 16px; color: var(--muted); font-size: .85rem; max-width: 80ch; }
+.chart .serie.reconstructed { stroke-dasharray: 2 5; }

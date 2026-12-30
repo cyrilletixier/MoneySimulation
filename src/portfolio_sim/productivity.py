@@ -1,11 +1,13 @@
-"""Données de la page « Productivité » : PIB et population par pays (Banque mondiale).
+"""Données de la page « Productivité » : PIB et population par pays (Banque mondiale, OCDE).
 
 Seules les séries brutes sont téléchargées et écrites ; tous les ratios (productivité, taux
-d'activité, personnes à charge) sont calculés dans le navigateur (docs/productivity-engine.js).
+d'activité, personnes à charge) et le raccord entre les deux sources sont calculés dans le navigateur (docs/productivity-engine.js).
 Une valeur absente à la source reste absente (null) : rien n'est interpolé ni corrigé.
 """
 from __future__ import annotations
 
+import csv
+import io
 import json
 from datetime import datetime, timezone
 from pathlib import Path
@@ -14,6 +16,12 @@ from .longhistory import fetch_text
 from .providers import DataError
 
 API_URL = "https://api.worldbank.org/v2/country/{countries}/indicator/{indicator}?format=json&per_page=20000"
+
+# Population active de 15 ans ou plus (ALFS), annuelle, tous pays : depuis 1955-1956 pour les plus
+# anciens. Sert à remonter avant le début de la série de la Banque mondiale (1990).
+OECD_DATASET = "OECD.SDD.TPS,DSD_ALFS@DF_SUMTAB,1.0"
+OECD_URL = (f"https://sdmx.oecd.org/public/rest/data/{OECD_DATASET}/.LF.PS._Z._T.Y_GE15._Z._Z.A"
+            "?endPeriod=1995&dimensionAtObservation=AllDimensions&format=csvfile")
 
 # clé dans le JSON -> indicateur de la Banque mondiale
 INDICATORS = {
@@ -53,10 +61,29 @@ def parse_world_bank(text: str, indicator: str) -> tuple[dict[str, dict[int, flo
     return values, header.get("lastupdated", "")
 
 
+def parse_oecd(text: str) -> dict[str, dict[int, float]]:
+    """CSV de l'OCDE -> {pays: {année: personnes}}. Les zéros (valeur non renseignée) sont ignorés."""
+    values: dict[str, dict[int, float]] = {}
+    try:
+        for r in csv.DictReader(io.StringIO(text.lstrip("\ufeff"))):
+            persons = float(r["OBS_VALUE"] or 0) * 10 ** int(r["UNIT_MULT"])
+            if persons <= 0:
+                continue
+            years = values.setdefault(r["REF_AREA"], {})
+            if years.setdefault(int(r["TIME_PERIOD"]), persons) != persons:
+                raise DataError(f"OCDE : deux valeurs pour {r['REF_AREA']} en {r['TIME_PERIOD']}.")
+    except (ValueError, KeyError, TypeError) as exc:
+        raise DataError(f"OCDE : réponse inattendue : {text[:200]}") from exc
+    if not values:
+        raise DataError("OCDE : aucune donnée de population active.")
+    return values
+
+
 def export_productivity(out: str | Path, *, countries: dict[str, str] | None = None,
                         retries: int = 3, pause: float = 2.0) -> dict:
     """Télécharge toutes les séries et écrit `out`. N'écrit rien si un indicateur est indisponible.
 
+    La série longue de l'OCDE est facultative : sans elle, la population active commence en 1990.
     Un pays sans aucune donnée pour un indicateur est écarté et signalé dans payload["warnings"].
     """
     countries = COUNTRIES if countries is None else countries
@@ -68,6 +95,11 @@ def export_productivity(out: str | Path, *, countries: dict[str, str] | None = N
 
     entries: dict[str, dict] = {}
     warnings: list[str] = []
+    oecd: dict[str, dict[int, float]] = {}
+    try:
+        oecd = parse_oecd(fetch_text(OECD_URL, retries=retries, pause=pause))
+    except DataError as exc:
+        warnings.append(f"Population active avant 1990 ignorée : {exc}")
     for code, label in countries.items():
         missing = [INDICATORS[k] for k in INDICATORS if code not in data[k]]
         if missing:
@@ -77,14 +109,16 @@ def export_productivity(out: str | Path, *, countries: dict[str, str] | None = N
         entries[code] = {"label": label, "years": years}
         for k in INDICATORS:
             entries[code][k] = [None if (v := data[k][code].get(y)) is None else round(v) for y in years]
+        if code in oecd:  # série brute, raccordée dans le navigateur
+            entries[code]["labor_force_oecd"] = [None if (v := oecd[code].get(y)) is None else round(v) for y in years]
     if not entries:
         raise DataError("Banque mondiale : aucun pays exploitable.")
 
     payload = {
         "generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "source": "Banque mondiale",
+        "source": "Banque mondiale" + (", OCDE" if oecd else ""),
         "source_updated": updated,
-        "indicators": INDICATORS,
+        "indicators": INDICATORS | ({"labor_force_oecd": "DF_SUMTAB"} if oecd else {}),
         "countries": entries,
         "warnings": warnings,
     }
