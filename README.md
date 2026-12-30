@@ -10,6 +10,16 @@ Le dossier `docs/` contient un site statique : on choisit la **stratégie** (cur
 
 Le calcul tourne dans le navigateur (`docs/engine.js`, même logique que le moteur Python, vérifiée par des tests de parité). Les prix viennent d'un fichier `docs/data/prices.json` généré par `portfolio-sim export-data` à partir de Yahoo Finance.
 
+### Page « Productivité d'un pays »
+
+`docs/productivite.html` mesure l'évolution de la productivité (PIB en volume par actif) et la compare à la charge que représentent les inactifs :
+
+> PIB par habitant = productivité par actif × part des actifs dans la population
+
+Deux définitions des actifs : **population active** (en emploi et chômeurs, à partir de 1990 environ) ou **15-64 ans** (à partir de 1960). Les personnes à charge sont le reste de la population. Limites : les heures travaillées ne sont pas prises en compte, et les chômeurs comptent comme actifs.
+
+Les données viennent de la Banque mondiale (sans clé API) et sont retéléchargées à chaque publication. En local : `portfolio-sim export-productivity`.
+
 ### Publier sur GitHub Pages (une fois)
 
 1. Sur GitHub : **Settings → Pages → Build and deployment → Source : GitHub Actions**.
@@ -141,7 +151,7 @@ Actions EU, obligations d'entreprises et Bitcoin n'ont pas d'historique plus anc
 pip install -e ".[dev]" && pytest        # Python + parité Python/JS (nécessite node)
 pytest --cov                                # avec couverture (85 % minimum, comme dans la CI)
 ruff check .                                # qualité du code Python
-node --test tests/js/engine.test.mjs        # moteur JavaScript
+node --test tests/js/*.test.mjs             # moteurs JavaScript
 ```
 
 Les connecteurs Yahoo et FRED sont testés sur des réponses simulées (pas d'appel réseau dans les tests).
