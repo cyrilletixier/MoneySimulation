@@ -13,7 +13,7 @@
     <div class="wrap">
       <nav class="nav" aria-label="Pages du site"><a href="index.html">Portefeuille</a><a href="productivite.html" aria-current="page">Productivité</a></nav>
       <h1>Productivité d'un pays</h1>
-      <p class="lede">Chaque actif produit-il assez de plus pour faire vivre les personnes à charge&nbsp;? Comparez la production par actif au poids des inactifs, année par année.</p>
+      <p class="lede">Un actif produit, puis partage avec toutes les personnes qu'il fait vivre. L'argent disponible par personne dépend donc de sa productivité, mais aussi du nombre de personnes à charge.</p>
     </div>
   </header>
 
@@ -57,10 +57,22 @@
     <section class="results">
       <div id="status" class="status" role="status" hidden></div>
       <div id="output" hidden>
-        <div id="kpis" class="kpis"></div>
+        <div id="kpis" class="kpis equation"></div>
         <div class="panel reading"><h2>Lecture</h2><p id="reading" aria-live="polite"></p></div>
 
         <p id="recon-note" class="recon-note" hidden></p>
+
+        <div class="panel chart-panel">
+          <div class="panel-head"><h2>Argent disponible par personne</h2><div id="legend-person" class="legend"></div></div>
+          <p class="chart-note">Ce qu'un actif produit, divisé par le nombre de personnes qu'il fait vivre, lui compris. En dollars de 2015 par an, hors inflation.</p>
+          <div id="chart-person" class="chart"></div>
+        </div>
+
+        <div class="panel chart-panel">
+          <div class="panel-head"><h2 id="title-effect"></h2><div id="legend-effect" class="legend"></div></div>
+          <p class="chart-note" id="note-effect"></p>
+          <div id="chart-effect" class="chart"></div>
+        </div>
 
         <div class="panel chart-panel">
           <div class="panel-head"><h2 id="title-prod"></h2><div id="legend-prod" class="legend"></div></div>
@@ -69,15 +81,9 @@
         </div>
 
         <div class="panel chart-panel">
-          <div class="panel-head"><h2>Personnes à charge pour 100 actifs</h2><div id="legend-dep" class="legend"></div></div>
-          <p class="chart-note">Tous ceux qui ne sont pas comptés comme actifs&nbsp;: enfants, étudiants, retraités, personnes sans emploi qui n'en cherchent pas.</p>
+          <div class="panel-head"><h2>Nombre de personnes qu'un actif fait vivre</h2><div id="legend-dep" class="legend"></div></div>
+          <p class="chart-note">Lui compris&nbsp;: population totale divisée par le nombre d'actifs. S'il y a 50&nbsp;% d'actifs, chacun fait vivre 2 personnes. Quand la courbe monte, il faut partager entre plus de monde.</p>
           <div id="chart-dep" class="chart"></div>
-        </div>
-
-        <div class="panel chart-panel">
-          <div class="panel-head"><h2 id="title-decomp"></h2><div id="legend-decomp" class="legend"></div></div>
-          <p class="chart-note" id="note-decomp"></p>
-          <div id="chart-decomp" class="chart"></div>
         </div>
 
         <div class="panel chart-panel" id="panel-share" hidden>
@@ -92,8 +98,8 @@
             <div class="rank-mode">
               <label for="rank">Classer par</label>
               <select id="rank">
-                <option value="productivity">Productivité par actif</option>
-                <option value="perCapita">Productivité par personne supportée</option>
+                <option value="perCapita">Argent disponible par personne</option>
+                <option value="productivity">Production par actif</option>
               </select>
             </div>
           </div>
@@ -118,7 +124,7 @@
 
   <footer class="wrap foot">
     <p id="data-note"></p>
-    <p>Limites&nbsp;: la productivité est mesurée par actif et non par heure travaillée, donc une baisse de la durée du travail la réduit. Avec la population active, les chômeurs comptent comme actifs&nbsp;: une hausse du chômage fait baisser la productivité affichée. Le PIB est en dollars constants de 2015, convertis au taux de change de 2015&nbsp;: les évolutions se comparent bien entre pays, les niveaux moins bien. Avant 1990, la population active vient de l'OCDE, mise à l'échelle pour se raccorder à la série de la Banque mondiale en supposant qu'elle a évolué comme les 15-64 ans l'année du raccord&nbsp;; les changements de méthode antérieurs de l'OCDE (en 1974 et 1981 pour la France, par exemple) ne sont pas corrigés. Pour l'Allemagne d'avant 1990, elle suit l'évolution de l'Allemagne de l'Ouest. La part revenant aux travailleurs comprend les salaires, les cotisations sociales et une estimation du revenu du travail des indépendants&nbsp;; elle est rapportée au PIB, un peu plus large que la valeur ajoutée car il inclut les taxes sur les produits, et s'arrête en 2023. Ce qui reste au travailleur est corrigé des prix du PIB, pas des prix à la consommation&nbsp;: ce n'est pas exactement du pouvoir d'achat, et les impôts et cotisations n'en sont pas déduits. Dans certains pays (l'Irlande notamment), l'activité comptable des multinationales gonfle le PIB.</p>
+    <p>Limites&nbsp;: l'argent disponible par personne est une moyenne calculée sur le PIB (ou sur la part laissée aux travailleurs)&nbsp;: ce n'est pas le revenu réellement versé aux ménages, car une partie finance l'investissement et les services publics. La productivité est mesurée par actif et non par heure travaillée, donc une baisse de la durée du travail la réduit. Avec la population active, les chômeurs comptent comme actifs&nbsp;: une hausse du chômage fait baisser la productivité affichée. Le PIB est en dollars constants de 2015, convertis au taux de change de 2015&nbsp;: les évolutions se comparent bien entre pays, les niveaux moins bien. Avant 1990, la population active vient de l'OCDE, mise à l'échelle pour se raccorder à la série de la Banque mondiale en supposant qu'elle a évolué comme les 15-64 ans l'année du raccord&nbsp;; les changements de méthode antérieurs de l'OCDE (en 1974 et 1981 pour la France, par exemple) ne sont pas corrigés. Pour l'Allemagne d'avant 1990, elle suit l'évolution de l'Allemagne de l'Ouest. La part revenant aux travailleurs comprend les salaires, les cotisations sociales et une estimation du revenu du travail des indépendants&nbsp;; elle est rapportée au PIB, un peu plus large que la valeur ajoutée car il inclut les taxes sur les produits, et s'arrête en 2023. Ce qui reste au travailleur est corrigé des prix du PIB, pas des prix à la consommation&nbsp;: ce n'est pas exactement du pouvoir d'achat, et les impôts et cotisations n'en sont pas déduits. Dans certains pays (l'Irlande notamment), l'activité comptable des multinationales gonfle le PIB.</p>
   </footer>
 
   <script src="productivity-engine.js"></script>

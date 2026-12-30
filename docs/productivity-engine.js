@@ -1,14 +1,14 @@
 /* Calculs de la page « Productivité » (navigateur : window.ProductivityEngine ; Node : require).
  *
- * Identité utilisée, exacte chaque année :
- *   PIB par habitant = (PIB / actifs) × (actifs / population)
- *                    = productivité par actif × part des actifs
+ * Ce que la page suit, chaque année : l'argent disponible par personne.
+ *   un actif produit P, et fait vivre N personnes, lui compris (N = population / actifs) ;
+ *   chacun dispose donc de P / N. Exemple : 40 000 produits pour 3 personnes = 13 333 chacun.
  * Personnes à charge = population totale − actifs.
  *
  * Deux points de vue :
  *   total  : toute la production (PIB) ;
  *   worker : ce qui en reste aux travailleurs. Chaque année, on retire du PIB la part qui ne rémunère pas
- *            le travail : PIB × part du travail. La même identité s'applique ensuite.
+ *            le travail : PIB × part du travail. Le partage entre les N personnes est le même.
  *
  * Population active avant 1990 : la série de la Banque mondiale est prolongée vers le passé par celle de
  * l'OCDE, mise à l'échelle (voir extendLaborForce). Ces années sont marquées « reconstructed ». */
@@ -55,6 +55,7 @@
 
   /** Une ligne par année où toutes les séries nécessaires existent ; les autres années sont ignorées.
    * `output` est la production retenue selon le point de vue ; productivity et perCapita en découlent.
+   * perCapita est la production partagée entre toutes les personnes que les actifs font vivre.
    * reconstructed : population active reconstituée ; shareEstimated : part du travail non observée. */
   function rows(country, basis, view = "total") {
     const { values: actives, linkIndex } =
@@ -73,8 +74,7 @@
         reconstructed: i < linkIndex,
         productivity: output / active,
         perCapita: output / population,
-        activeShare: active / population,
-        dependentsPer100: (100 * dependents) / active,
+        supported: population / active, // personnes qu'un actif fait vivre, lui compris
         laborShare: share && share.value,
         shareEstimated: view === "worker" && share.estimated,
       });
@@ -89,9 +89,6 @@
     return lists[0].map((r) => r.year).filter((y) => sets.every((s) => s.has(y)));
   }
 
-  /** Valeurs ramenées à 100 la première année. */
-  const index100 = (values) => values.map((v) => (100 * v) / values[0]);
-
   /** Bilan entre la première et la dernière ligne. */
   function summary(list) {
     const a = list[0], b = list[list.length - 1];
@@ -104,20 +101,18 @@
       from: a, to: b, years,
       productivity: change("productivity"),
       perCapita: change("perCapita"),
-      activeShare: change("activeShare"),
-      // gain de productivité qu'il fallait pour garder le même PIB par habitant, vu l'évolution des charges
-      required: a.activeShare / b.activeShare - 1,
+      supported: change("supported"),
+      // argent disponible la dernière année si un actif faisait toujours vivre autant de personnes qu'au départ
+      heldConstant: b.productivity / a.supported,
     };
   }
 
   const AGGREGATES = ["EMU", "WLD"]; // ni la zone euro ni le monde ne sont classés parmi les pays
 
   /** Classement des pays par croissance entre deux années, selon le point de vue. `measure` :
-   *   productivity : productivité par actif ;
-   *   perCapita    : productivité divisée par le nombre de personnes qu'un actif supporte, lui compris
-   *                  (population / actifs), donc la production par habitant.
+   * perCapita (argent disponible par personne) ou productivity (production par actif).
    * `estimated` : une des deux bornes repose sur une part du travail non observée. */
-  function ranking(countries, basis, view, from, to, measure = "productivity") {
+  function ranking(countries, basis, view, from, to, measure = "perCapita") {
     const items = [], missing = [];
     Object.entries(countries).forEach(([code, c]) => {
       if (AGGREGATES.includes(code)) return;
@@ -125,8 +120,9 @@
       if (list.length < 2) return missing.push({ code, label: c.label });
       const { total, annual } = summary(list)[measure];
       items.push({
-        code, label: c.label, total, annual, level: list[1][measure],
-        supported: [1 / list[0].activeShare, 1 / list[1].activeShare],
+        code, label: c.label, total, annual,
+        levels: list.map((r) => r[measure]),
+        supported: list.map((r) => r.supported),
         estimated: list.some((r) => r.shareEstimated),
       });
     });
@@ -134,5 +130,5 @@
     return { items, missing };
   }
 
-  return { BASES, extendLaborForce, laborShares, ranking, rows, commonYears, index100, summary };
+  return { BASES, extendLaborForce, laborShares, ranking, rows, commonYears, summary };
 });
