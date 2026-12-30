@@ -112,16 +112,23 @@
 
   const AGGREGATES = ["EMU", "WLD"]; // ni la zone euro ni le monde ne sont classés parmi les pays
 
-  /** Classement des pays par croissance de la productivité entre deux années, selon le point de vue.
+  /** Classement des pays par croissance entre deux années, selon le point de vue. `measure` :
+   *   productivity : productivité par actif ;
+   *   perCapita    : productivité divisée par le nombre de personnes qu'un actif supporte, lui compris
+   *                  (population / actifs), donc la production par habitant.
    * `estimated` : une des deux bornes repose sur une part du travail non observée. */
-  function ranking(countries, basis, view, from, to) {
+  function ranking(countries, basis, view, from, to, measure = "productivity") {
     const items = [], missing = [];
     Object.entries(countries).forEach(([code, c]) => {
       if (AGGREGATES.includes(code)) return;
       const list = rows(c, basis, view).filter((r) => r.year === from || r.year === to);
       if (list.length < 2) return missing.push({ code, label: c.label });
-      const { total, annual } = summary(list).productivity;
-      items.push({ code, label: c.label, total, annual, level: list[1].productivity, estimated: list.some((r) => r.shareEstimated) });
+      const { total, annual } = summary(list)[measure];
+      items.push({
+        code, label: c.label, total, annual, level: list[1][measure],
+        supported: [1 / list[0].activeShare, 1 / list[1].activeShare],
+        estimated: list.some((r) => r.shareEstimated),
+      });
     });
     items.sort((a, b) => b.total - a.total);
     return { items, missing };

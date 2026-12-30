@@ -57,6 +57,7 @@
       if (e.target.id === "from" || e.target.id === "to") wanted[e.target.id] = e.target.value;
       recalc();
     });
+    $("rank").addEventListener("change", recalc);
     $("export-csv").addEventListener("click", exportCsv);
     $("copy-link").addEventListener("click", copyLink);
     recalc();
@@ -70,15 +71,17 @@
       productivity: "Productivité par actif",
       perCapita: "PIB par habitant",
       perActive: "PIB par actif",
+      perCapitaShort: "PIB par habitant",
       note: "PIB hors inflation divisé par le nombre d'actifs, base 100 la première année.",
-      rank: "Hausse du PIB par actif, hors inflation",
+      rank: "Hausse du PIB par actif",
     },
     worker: {
       productivity: "Productivité du travailleur",
       perCapita: "Revenu du travail par habitant",
       perActive: "Reste au travailleur, par actif",
+      perCapitaShort: "revenu du travail par habitant",
       note: "Chaque année, on retire du PIB la part qui ne revient pas aux travailleurs, puis on divise par le nombre d'actifs. Hors inflation, base 100 la première année.",
-      rank: "Hausse de ce qui reste au travailleur, par actif, hors inflation",
+      rank: "Hausse de ce qui reste au travailleur, par actif",
     },
   };
 
@@ -91,6 +94,7 @@
     const vs = p.has("v") ? p.get("v").split(",") : ["DEU", "USA", ""];
     [1, 2, 3].forEach((i) => ($("vs" + i).value = known(vs[i - 1])));
     $("view").value = p.get("p") === "worker" && hasShare() ? "worker" : "total";
+    $("rank").value = p.get("k") === "perCapita" ? "perCapita" : "productivity";
     $("basis").value = E.BASES[p.get("b")] ? p.get("b") : "active";
     wanted = { from: p.get("s") || "", to: p.get("e") || "" };
   }
@@ -101,6 +105,7 @@
     p.set("v", [1, 2, 3].map((i) => $("vs" + i).value).join(","));
     p.set("b", $("basis").value);
     if ($("view").value === "worker") p.set("p", "worker");
+    if ($("rank").value === "perCapita") p.set("k", "perCapita");
     if (wanted.from) p.set("s", wanted.from);
     if (wanted.to) p.set("e", wanted.to);
     history.replaceState(null, "", "#" + p.toString());
@@ -197,9 +202,11 @@
 
   // ---------- classement ----------
   function renderRanking(basis, view, from, to, colors) {
-    const { items, missing } = E.ranking(data.countries, basis, view, from, to);
+    const measure = $("rank").value, shared = measure === "perCapita";
+    const { items, missing } = E.ranking(data.countries, basis, view, from, to, measure);
     const max = Math.max(...items.map((r) => r.total), 0);
-    $("note-rank").textContent = `${VIEWS[view].rank}, de ${from} à ${to}.` +
+    $("note-rank").textContent = `${VIEWS[view].rank}${shared ? ", divisé par le nombre de personnes qu'un actif supporte" : ""}, hors inflation, de ${from} à ${to}.` +
+      (shared ? ` Personnes supportées = population / actifs, l'actif compris\u00a0: si 50\u00a0% de la population est active, chacun en supporte 2. Le résultat est le ${VIEWS[view].perCapitaShort}.` : "") +
       (items.some((r) => r.estimated) ? " « ≈ » : part des travailleurs supposée constante par la source sur une partie de la période." : "");
     const line = (r, i) => {
       const color = colors.get(r.code);
@@ -210,9 +217,11 @@
         el("td", {}, el("span", { class: "track" }, el("span", { class: "bar", style: `width:${width.toFixed(1)}%` })),
           el("span", { class: "val" }, (r.estimated ? "≈ " : "") + pct(r.total))),
         el("td", {}, pct(r.annual, 2)),
+        ...(shared ? [el("td", {}, `${num(r.supported[0], 2)} → ${num(r.supported[1], 2)}`)] : []),
         el("td", {}, num(r.level)));
     };
-    const head = ["Rang", "Pays", "Hausse", "Par an", `${VIEWS[view].perActive} en ${to} ($ 2015)`];
+    const head = ["Rang", "Pays", "Hausse", "Par an", ...(shared ? ["Personnes supportées par actif"] : []),
+      `${shared ? "Par personne supportée" : VIEWS[view].perActive} en ${to} ($ 2015)`];
     $("ranking").replaceChildren(
       el("thead", {}, el("tr", {}, ...head.map((t) => el("th", { scope: "col" }, t)))),
       el("tbody", {}, ...items.map(line))

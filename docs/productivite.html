@@ -87,7 +87,16 @@
         </div>
 
         <div class="panel chart-panel">
-          <div class="panel-head"><h2>Classement des pays</h2></div>
+          <div class="panel-head">
+            <h2>Classement des pays</h2>
+            <div class="rank-mode">
+              <label for="rank">Classer par</label>
+              <select id="rank">
+                <option value="productivity">Productivité par actif</option>
+                <option value="perCapita">Productivité par personne supportée</option>
+              </select>
+            </div>
+          </div>
           <p class="chart-note" id="note-rank" aria-live="polite"></p>
           <div class="table-scroll" tabindex="0" role="region" aria-label="Classement des pays"><table id="ranking" class="ranking"></table></div>
           <p class="chart-note rank-missing" id="rank-missing" hidden></p>

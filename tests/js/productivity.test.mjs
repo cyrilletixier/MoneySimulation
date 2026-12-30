@@ -120,3 +120,17 @@ test("ranking : l'ordre dépend du point de vue, agrégats exclus", () => {
   assert.deepEqual(worker.items.map((x) => x.estimated), [true, false, false]);
   approx(worker.items[1].total, 1.1 * 1.1 - 1);
 });
+
+test("ranking : par personne supportée, l'actif compris", () => {
+  const c = {
+    A: { label: "A", years: [2000, 2010], gdp: [100, 120], population: [100, 100], labor_force: [50, 60] }, // 2 puis 1,67 personnes
+    B: { label: "B", years: [2000, 2010], gdp: [100, 110], population: [100, 100], labor_force: [50, 50] },
+  };
+  const parActif = P.ranking(c, "active", "total", 2000, 2010);
+  assert.deepEqual(parActif.items.map((x) => x.code), ["B", "A"]);
+  const [a] = P.ranking(c, "active", "total", 2000, 2010, "perCapita").items;
+  assert.equal(a.code, "A");
+  assert.equal(a.supported[0], 2);
+  approx(a.level, 120 / 60 / a.supported[1]);
+  approx(a.total, 0.2);
+});

@@ -249,6 +249,8 @@ td.total { font-weight: 650; }
 .tooltip .r b { font-weight: 650; }
 .recon-note { margin: 0 0 16px; color: var(--muted); font-size: .85rem; max-width: 80ch; }
 .chart .serie.reconstructed { stroke-dasharray: 2 5; }
+.rank-mode { display: flex; align-items: center; gap: 8px; font-size: .82rem; color: var(--muted); }
+.rank-mode label { white-space: nowrap; }
 .ranking th:nth-child(2), .ranking td:nth-child(2) { text-align: left; }
 .ranking th { white-space: normal; }
 .ranking .track { display: inline-block; width: 90px; margin-right: 8px; text-align: left; line-height: 1; vertical-align: middle; }
