@@ -90,26 +90,33 @@ test("laborShares : les valeurs prolongées à l'identique sont marquées, pas l
   assert.deepEqual(P.laborShares({ years: [1, 2] }), [null, null]);
 });
 
-test("ranking : trois classements, agrégats exclus", () => {
+test("rows : le point de vue du travailleur retire chaque année la part qui ne lui revient pas", () => {
+  const c = pays("A", [100, 110, 120, 200], [0.6, 0.55, 0.5, null]);
+  const l = P.rows(c, "active", "worker");
+  assert.deepEqual(l.map((r) => r.year), [2000, 2001, 2002]); // 2003 : part inconnue
+  approx(l[0].productivity, 0.6);
+  approx(l[2].productivity, 0.6); // +20 % de production, entièrement absorbés par la baisse de la part
+  const s = P.summary(l);
+  approx(s.productivity.total, 0);
+  approx((1 + s.productivity.total) * (1 + s.activeShare.total), 1 + s.perCapita.total);
+  approx(P.summary(P.rows(c, "active").slice(0, 3)).productivity.total, 0.2);
+});
+
+test("ranking : l'ordre dépend du point de vue, agrégats exclus", () => {
   const c = {
-    A: pays("A", [100, 110, 120, 200], [0.6, 0.55, 0.5, null]), // productivité +20 %, part -10 pt : revenu aux travailleurs nul
+    A: pays("A", [100, 110, 120, 200], [0.6, 0.55, 0.5, null]),
     B: pays("B", [100, 105, 110, 120], [0.5, 0.52, 0.55, null]),
-    C: pays("C", [100, 105, 130, 140], [0.7, 0.7, 0.7, null]), // part jamais observée comme variable
-    D: { ...pays("D", [null, 105, 130, 140], [0.4, 0.41, 0.42, null]) },
+    C: pays("C", [100, 105, 130, 140], [0.7, 0.7, 0.7, null]),
+    D: pays("D", [null, 105, 130, 140], [0.4, 0.41, 0.42, null]),
     WLD: pays("Monde", [100, 100, 100, 900], [0.9, 0.8, 0.95, null]),
   };
   const codes = (r) => r.items.map((x) => x.code).join("");
-  const prod = P.ranking(c, "active", 2000, 2003, "productivity");
-  assert.equal(prod.to, 2003);
-  assert.equal(codes(prod), "ACB");
-  assert.deepEqual(prod.missing.map((x) => x.code), ["D"]);
-  const share = P.ranking(c, "active", 2000, 2003, "share");
-  assert.equal(share.to, 2002); // dernière année publiée
-  assert.equal(codes(share), "CBAD");
-  approx(share.items[2].shareChange, -0.1);
-  const pay = P.ranking(c, "active", 2000, 2003, "pay");
-  assert.equal(codes(pay), "BA");
-  approx(pay.items[1].pay, 0);
-  approx(pay.items[0].pay, 1.1 * 1.1 - 1);
-  approx(pay.items[1].productivity, 0.2);
+  const total = P.ranking(c, "active", "total", 2000, 2002);
+  assert.equal(codes(total), "CAB");
+  assert.deepEqual(total.missing, [{ code: "D", label: "D" }]);
+  assert.ok(total.items.every((x) => !x.estimated));
+  const worker = P.ranking(c, "active", "worker", 2000, 2002);
+  assert.equal(codes(worker), "CBA");
+  assert.deepEqual(worker.items.map((x) => x.estimated), [true, false, false]);
+  approx(worker.items[1].total, 1.1 * 1.1 - 1);
 });

@@ -103,7 +103,7 @@ def export_productivity(out: str | Path, *, countries: dict[str, str] | None = N
     """Télécharge toutes les séries et écrit `out`. N'écrit rien si un indicateur est indisponible.
 
     La série longue de l'OCDE est facultative : sans elle, la population active commence en 1990.
-    La part du travail aussi : sans elle, le site masque les classements qui en dépendent.
+    La part du travail aussi : sans elle, le site ne propose pas le point de vue du travailleur.
     Un pays sans aucune donnée pour un indicateur est écarté et signalé dans payload["warnings"].
     """
     countries = COUNTRIES if countries is None else countries
