@@ -77,3 +77,39 @@ test("extendLaborForce : pas de raccord sans l'année qui précède, ni sans don
   const { labor_force_oecd, ...sans } = longue;
   assert.deepEqual(P.rows(sans, "active").map((r) => r.year), [1990]);
 });
+
+const pays = (label, gdp, share) => ({
+  label, years: [2000, 2001, 2002, 2003], gdp, population: [200, 200, 200, 200], labor_force: [100, 100, 100, 100], labor_share: share,
+});
+
+test("laborShares : les valeurs prolongées à l'identique sont marquées, pas la dernière observée", () => {
+  const flags = (s) => P.laborShares({ years: s.map((_, i) => i), labor_share: s }).map((x) => x && x.estimated);
+  assert.deepEqual(flags([0.69, 0.69, 0.69, 0.7, 0.71]), [true, true, false, false, false]);
+  assert.deepEqual(flags([0.5, 0.6, 0.55, 0.55, 0.55, null]), [false, false, false, true, true, null]);
+  assert.deepEqual(flags([0.6, 0.6, 0.7]), [false, false, false]);
+  assert.deepEqual(P.laborShares({ years: [1, 2] }), [null, null]);
+});
+
+test("ranking : trois classements, agrégats exclus", () => {
+  const c = {
+    A: pays("A", [100, 110, 120, 200], [0.6, 0.55, 0.5, null]), // productivité +20 %, part -10 pt : revenu aux travailleurs nul
+    B: pays("B", [100, 105, 110, 120], [0.5, 0.52, 0.55, null]),
+    C: pays("C", [100, 105, 130, 140], [0.7, 0.7, 0.7, null]), // part jamais observée comme variable
+    D: { ...pays("D", [null, 105, 130, 140], [0.4, 0.41, 0.42, null]) },
+    WLD: pays("Monde", [100, 100, 100, 900], [0.9, 0.8, 0.95, null]),
+  };
+  const codes = (r) => r.items.map((x) => x.code).join("");
+  const prod = P.ranking(c, "active", 2000, 2003, "productivity");
+  assert.equal(prod.to, 2003);
+  assert.equal(codes(prod), "ACB");
+  assert.deepEqual(prod.missing.map((x) => x.code), ["D"]);
+  const share = P.ranking(c, "active", 2000, 2003, "share");
+  assert.equal(share.to, 2002); // dernière année publiée
+  assert.equal(codes(share), "CBAD");
+  approx(share.items[2].shareChange, -0.1);
+  const pay = P.ranking(c, "active", 2000, 2003, "pay");
+  assert.equal(codes(pay), "BA");
+  approx(pay.items[1].pay, 0);
+  approx(pay.items[0].pay, 1.1 * 1.1 - 1);
+  approx(pay.items[1].productivity, 0.2);
+});

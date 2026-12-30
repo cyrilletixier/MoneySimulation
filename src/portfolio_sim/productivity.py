@@ -1,4 +1,5 @@
-"""Données de la page « Productivité » : PIB et population par pays (Banque mondiale, OCDE).
+"""Données de la page « Productivité » : PIB et population par pays (Banque mondiale, OCDE),
+part du travail dans le PIB (Penn World Table).
 
 Seules les séries brutes sont téléchargées et écrites ; tous les ratios (productivité, taux
 d'activité, personnes à charge) et le raccord entre les deux sources sont calculés dans le navigateur (docs/productivity-engine.js).
@@ -22,6 +23,10 @@ API_URL = "https://api.worldbank.org/v2/country/{countries}/indicator/{indicator
 OECD_DATASET = "OECD.SDD.TPS,DSD_ALFS@DF_SUMTAB,1.0"
 OECD_URL = (f"https://sdmx.oecd.org/public/rest/data/{OECD_DATASET}/.LF.PS._Z._T.Y_GE15._Z._Z.A"
             "?endPeriod=1995&dimensionAtObservation=AllDimensions&format=csvfile")
+
+# Part du PIB qui rémunère le travail, y compris celui des indépendants (variable labsh), 1950-2023.
+# Penn World Table 11.0 (CC BY 4.0), copie CSV de DataHub : le site d'origine refuse l'accès automatisé.
+PWT_URL = "https://datahub.io/core/penn-world-table/_r/-/data/pwt.csv"
 
 # clé dans le JSON -> indicateur de la Banque mondiale
 INDICATORS = {
@@ -79,11 +84,26 @@ def parse_oecd(text: str) -> dict[str, dict[int, float]]:
     return values
 
 
+def parse_pwt(text: str) -> dict[str, dict[int, float]]:
+    """CSV de la Penn World Table -> {pays: {année: part du travail, entre 0 et 1}}."""
+    values: dict[str, dict[int, float]] = {}
+    try:
+        for r in csv.DictReader(io.StringIO(text.lstrip("\ufeff"))):
+            if r["labsh"]:
+                values.setdefault(r["countrycode"], {})[int(r["year"])] = float(r["labsh"])
+    except (ValueError, KeyError, TypeError) as exc:
+        raise DataError(f"Penn World Table : réponse inattendue : {text[:200]}") from exc
+    if not values:
+        raise DataError("Penn World Table : aucune donnée sur la part du travail.")
+    return values
+
+
 def export_productivity(out: str | Path, *, countries: dict[str, str] | None = None,
                         retries: int = 3, pause: float = 2.0) -> dict:
     """Télécharge toutes les séries et écrit `out`. N'écrit rien si un indicateur est indisponible.
 
     La série longue de l'OCDE est facultative : sans elle, la population active commence en 1990.
+    La part du travail aussi : sans elle, le site masque les classements qui en dépendent.
     Un pays sans aucune donnée pour un indicateur est écarté et signalé dans payload["warnings"].
     """
     countries = COUNTRIES if countries is None else countries
@@ -100,6 +120,11 @@ def export_productivity(out: str | Path, *, countries: dict[str, str] | None = N
         oecd = parse_oecd(fetch_text(OECD_URL, retries=retries, pause=pause))
     except DataError as exc:
         warnings.append(f"Population active avant 1990 ignorée : {exc}")
+    shares: dict[str, dict[int, float]] = {}
+    try:
+        shares = parse_pwt(fetch_text(PWT_URL, retries=retries, pause=pause))
+    except DataError as exc:
+        warnings.append(f"Part du travail ignorée : {exc}")
     for code, label in countries.items():
         missing = [INDICATORS[k] for k in INDICATORS if code not in data[k]]
         if missing:
@@ -111,14 +136,17 @@ def export_productivity(out: str | Path, *, countries: dict[str, str] | None = N
             entries[code][k] = [None if (v := data[k][code].get(y)) is None else round(v) for y in years]
         if code in oecd:  # série brute, raccordée dans le navigateur
             entries[code]["labor_force_oecd"] = [None if (v := oecd[code].get(y)) is None else round(v) for y in years]
+        if code in shares:
+            entries[code]["labor_share"] = [None if (v := shares[code].get(y)) is None else round(v, 6) for y in years]
     if not entries:
         raise DataError("Banque mondiale : aucun pays exploitable.")
 
     payload = {
         "generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "source": "Banque mondiale" + (", OCDE" if oecd else ""),
+        "source": "Banque mondiale" + (", OCDE" if oecd else "") + (", Penn World Table 11.0" if shares else ""),
         "source_updated": updated,
-        "indicators": INDICATORS | ({"labor_force_oecd": "DF_SUMTAB"} if oecd else {}),
+        "indicators": INDICATORS | ({"labor_force_oecd": "DF_SUMTAB"} if oecd else {})
+        | ({"labor_share": "labsh"} if shares else {}),
         "countries": entries,
         "warnings": warnings,
     }

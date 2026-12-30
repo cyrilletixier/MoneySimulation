@@ -55,6 +55,11 @@
       if (e.target.id === "from" || e.target.id === "to") wanted[e.target.id] = e.target.value;
       recalc();
     });
+    // sans part du travail (source en panne), seul le classement par productivité reste proposé
+    const hasShare = Object.values(data.countries).some((c) => c.labor_share);
+    [...$("rank").options].forEach((o) => (o.hidden = o.disabled = o.value !== "productivity" && !hasShare));
+    if (!hasShare) $("rank").value = "productivity";
+    $("rank").addEventListener("change", recalc);
     $("export-csv").addEventListener("click", exportCsv);
     $("copy-link").addEventListener("click", copyLink);
     recalc();
@@ -68,6 +73,8 @@
     $("country").value = known(p.get("c")) || first;
     const vs = p.has("v") ? p.get("v").split(",") : ["DEU", "USA", ""];
     [1, 2, 3].forEach((i) => ($("vs" + i).value = known(vs[i - 1])));
+    const mode = p.get("k");
+    $("rank").value = RANKS[mode] ? mode : "productivity";
     $("basis").value = E.BASES[p.get("b")] ? p.get("b") : "active";
     wanted = { from: p.get("s") || "", to: p.get("e") || "" };
   }
@@ -77,6 +84,7 @@
     p.set("c", $("country").value);
     p.set("v", [1, 2, 3].map((i) => $("vs" + i).value).join(","));
     p.set("b", $("basis").value);
+    if ($("rank").value !== "productivity") p.set("k", $("rank").value);
     if (wanted.from) p.set("s", wanted.from);
     if (wanted.to) p.set("e", wanted.to);
     history.replaceState(null, "", "#" + p.toString());
@@ -150,7 +158,86 @@
       part("Productivité par actif", COLORS[1], "productivity"),
       part("Part des actifs", COLORS[2], "activeShare"),
     ], 100, `Décomposition du PIB par habitant, ${main.label}, base 100`);
+    renderShare(series);
+    renderRanking(basis, from, to, new Map(series.map((c) => [c.code, c.color])));
     renderTable(main);
+  }
+
+  // ---------- part du travail et classement ----------
+  function renderShare(series) {
+    // les années prolongées à l'identique en fin de série sont retirées ; celles du début sont en pointillés
+    const kept = series
+      .map((c) => {
+        let list = c.list.filter((r) => r.laborShare);
+        while (list.length && list[list.length - 1].laborShareEstimated) list = list.slice(0, -1);
+        return { ...c, list };
+      })
+      .filter((c) => c.list.length);
+    const years = E.commonYears(kept.map((c) => c.list));
+    $("panel-share").hidden = years.length < 2;
+    if (years.length < 2) return;
+    const common = new Set(years);
+    const lines = kept.map((c) => {
+      const list = c.list.filter((r) => common.has(r.year));
+      return { label: c.label, color: c.color, values: list.map((r) => 100 * r.laborShare), from: list.filter((r) => r.laborShareEstimated).length };
+    });
+    const absent = series.filter((c) => !kept.some((k) => k.code === c.code)).map((c) => c.label);
+    $("note-share").textContent = "En % du PIB : salaires, cotisations sociales et revenu du travail des indépendants." +
+      (lines.some((l) => l.from) ? " En pointillés : valeur constante supposée par la source, faute d'observation." : "") +
+      (absent.length ? ` Pas de données : ${absent.join(", ")}.` : "");
+    drawLines("share", years, lines, null, "Part du PIB revenant aux travailleurs, en %");
+  }
+
+  const orDash = (x, f) => (x === null || x === undefined ? "–" : f(x));
+  const shareText = (r) => orDash(r.share, (x) => (r.shareEstimated ? "≈ " : "") + num(100 * x, 1) + " %");
+  const points = (x) => (100 * x).toLocaleString("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: "exceptZero" }) + " pt";
+  const growthCol = (title, key) => [title, (r) => orDash(r[key], pct), key];
+  const SHARE_COLUMNS = [
+    ["Part des travailleurs", shareText, "share"],
+    ["Évolution de cette part", (r) => orDash(r.shareChange, points), "shareChange"],
+    growthCol("Productivité", "productivity"),
+    growthCol("Gain des travailleurs, par actif", "pay"),
+  ];
+  // la colonne qui fait le classement est placée en premier, avec une barre
+  const RANKS = {
+    productivity: {
+      note: (r) => `Hausse du PIB par actif, hors inflation, de ${r.from} à ${r.to}.`,
+      columns: [growthCol("Productivité", "productivity"), ["Par an", (r) => orDash(r.annual, (x) => pct(x, 2)), "annual"],
+        ["PIB par actif ($ 2015)", (r) => orDash(r.level, num), "level"]],
+    },
+    share: {
+      note: (r) => `Part du PIB revenant aux travailleurs en ${r.to}${r.to > r.from ? `, et évolutions depuis ${r.from}` : ""}. « ≈ » : dernière valeur connue, reprise par la source.`,
+      columns: SHARE_COLUMNS,
+    },
+    pay: {
+      note: (r) => `Hausse de ce qui revient aux travailleurs par actif, hors inflation, de ${r.from} à ${r.to} : productivité × part des travailleurs. ` +
+        "Si elle est inférieure à la hausse de la productivité, une partie du gain est allée ailleurs (profits, loyers, taxes).",
+      columns: [SHARE_COLUMNS[3], SHARE_COLUMNS[2], SHARE_COLUMNS[0], SHARE_COLUMNS[1]],
+    },
+  };
+
+  function renderRanking(basis, from, to, colors) {
+    const mode = $("rank").value, { note, columns } = RANKS[mode];
+    const rank = E.ranking(data.countries, basis, from, to, mode);
+    $("note-rank").textContent = rank.items.length
+      ? note(rank)
+      : `Aucun pays classé : la part des travailleurs n'est connue que jusqu'en ${rank.to}. Choisissez une année de départ antérieure.`;
+    const max = Math.max(...rank.items.map((r) => r[mode]), 0);
+    const line = (r, i) => {
+      const color = colors.get(r.code);
+      const name = el("td", {}, ...(color ? [el("i", { style: `background:${color}` })] : []), r.label);
+      const width = max > 0 ? Math.max(0, (100 * r[mode]) / max) : 0;
+      const cells = columns.map((c, k) => el("td", {}, ...(k ? [c[1](r)] : [el("span", { class: "track" }, el("span", { class: "bar", style: `width:${width.toFixed(1)}%` })), el("span", { class: "val" }, c[1](r))])));
+      return el("tr", color ? { class: "chosen" } : {}, el("td", {}, String(i + 1)), name, ...cells);
+    };
+    $("ranking").replaceChildren(
+      el("thead", {}, el("tr", {}, ...["Rang", "Pays", ...columns.map((c) => c[0])].map((t) => el("th", { scope: "col" }, t)))),
+      el("tbody", {}, ...rank.items.map(line))
+    );
+    $("rank-missing").hidden = !rank.missing.length || !rank.items.length;
+    $("rank-missing").textContent =
+      `Non classés, faute de données observées en ${mode === "share" ? rank.to : `${rank.from} et ${rank.to}`} : ` +
+      `${rank.missing.map((r) => r.label).join(", ")}.` + (mode === "share" ? "" : " Une année de départ plus récente en classe davantage.");
   }
 
   // ---------- rendu ----------
@@ -190,6 +277,8 @@
     ["Source des actifs", sourceOf, sourceOf],
     ["PIB par actif ($ 2015)", (r) => num(r.productivity), (r) => r.productivity],
     ["PIB par habitant ($ 2015)", (r) => num(r.perCapita), (r) => r.perCapita],
+    ["Part des travailleurs (% du PIB)", (r) => orDash(r.laborShare, (x) => (r.laborShareEstimated ? "≈ " : "") + num(100 * x, 1)),
+      (r) => (r.laborShare ? 100 * r.laborShare : "")],
   ];
 
   function renderTable(main) {

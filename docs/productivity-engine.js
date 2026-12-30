@@ -33,10 +33,26 @@
     return { values: own.map((v, i) => (i < first ? (old[i] > 0 ? old[i] * ratio : null) : v)), linkIndex: first };
   }
 
+  /** Part du travail dans le PIB. La Penn World Table prolonge à l'identique, vers le passé et vers le
+   * présent, la première et la dernière valeur observées (Allemagne avant 1980, Inde après 2019) :
+   * ces années sont marquées « estimated », car elles ne disent rien de l'évolution. */
+  function laborShares(country) {
+    const v = country.labor_share || country.years.map(() => null);
+    const known = v.map((x, i) => (x > 0 ? i : -1)).filter((i) => i >= 0);
+    let first = 0, last = known.length - 1;
+    while (first < last && v[known[first + 1]] === v[known[0]]) first++;
+    while (last > first && v[known[last - 1]] === v[known[known.length - 1]]) last--;
+    // deux valeurs égales de suite peuvent être une coïncidence, trois non
+    if (first < 2) first = 0;
+    if (known.length - 1 - last < 2) last = known.length - 1;
+    return v.map((x, i) => (x > 0 ? { value: x, estimated: i < known[first] || i > known[last] } : null));
+  }
+
   /** Une ligne par année où les trois séries existent ; les autres années sont ignorées. */
   function rows(country, basis) {
     const { values: actives, linkIndex } =
       basis === "active" ? extendLaborForce(country) : { values: country[BASES[basis]], linkIndex: 0 };
+    const shares = laborShares(country);
     const out = [];
     country.years.forEach((year, i) => {
       const gdp = country.gdp[i], population = country.population[i], active = actives[i];
@@ -49,6 +65,8 @@
         perCapita: gdp / population,
         activeShare: active / population,
         dependentsPer100: (100 * dependents) / active,
+        laborShare: shares[i] && shares[i].value,
+        laborShareEstimated: !!shares[i] && shares[i].estimated,
       });
     });
     return out;
@@ -82,5 +100,43 @@
     };
   }
 
-  return { BASES, extendLaborForce, rows, commonYears, index100, summary };
+  const AGGREGATES = ["EMU", "WLD"]; // ni la zone euro ni le monde ne sont classés parmi les pays
+
+  /** Classement des pays entre deux années. Modes :
+   *   productivity : croissance de la productivité ;
+   *   share        : part du PIB revenant aux travailleurs, la dernière année ;
+   *   pay          : croissance de ce qui revient aux travailleurs par actif (productivité × part du travail).
+   * Les modes share et pay s'arrêtent à la dernière année où la part du travail est publiée.
+   * Une évolution dont une borne est « estimated » n'est pas calculée. */
+  function ranking(countries, basis, from, to, mode) {
+    const all = Object.entries(countries)
+      .filter(([code]) => !AGGREGATES.includes(code))
+      .map(([code, c]) => ({ code, label: c.label, list: rows(c, basis) }));
+    let end = to;
+    if (mode !== "productivity") {
+      end = Math.max(...all.flatMap((c) => c.list.filter((r) => r.year <= to && r.laborShare).map((r) => r.year)));
+    }
+    const growth = (a, b) => (a > 0 && b > 0 ? b / a - 1 : null);
+    const items = [], missing = [];
+    all.forEach(({ code, label, list }) => {
+      const a = end > from ? list.find((r) => r.year === from) : undefined;
+      const b = list.find((r) => r.year === end);
+      const productivity = a && b ? growth(a.productivity, b.productivity) : null;
+      const measured = a && b && a.laborShare && b.laborShare && !a.laborShareEstimated && !b.laborShareEstimated;
+      const item = {
+        code, label, productivity,
+        annual: productivity === null ? null : Math.pow(1 + productivity, 1 / (end - from)) - 1,
+        level: b ? b.productivity : null,
+        share: b ? b.laborShare : null,
+        shareEstimated: !!b && b.laborShareEstimated,
+        shareChange: measured ? b.laborShare - a.laborShare : null,
+        pay: measured ? growth(a.productivity * a.laborShare, b.productivity * b.laborShare) : null,
+      };
+      (item[mode] === null ? missing : items).push(item);
+    });
+    items.sort((x, y) => y[mode] - x[mode]);
+    return { from, to: end, items, missing };
+  }
+
+  return { BASES, extendLaborForce, laborShares, ranking, rows, commonYears, index100, summary };
 });
