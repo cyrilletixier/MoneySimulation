@@ -249,3 +249,15 @@ td.total { font-weight: 650; }
 .tooltip .r b { font-weight: 650; }
 .recon-note { margin: 0 0 16px; color: var(--muted); font-size: .85rem; max-width: 80ch; }
 .chart .serie.reconstructed { stroke-dasharray: 2 5; }
+.rank-mode { display: flex; align-items: center; gap: 8px; font-size: .82rem; color: var(--muted); }
+.rank-mode label { white-space: nowrap; }
+.ranking th:nth-child(2), .ranking td:nth-child(2) { text-align: left; }
+.ranking th { white-space: normal; }
+.ranking .track { display: inline-block; width: 90px; margin-right: 8px; text-align: left; line-height: 1; vertical-align: middle; }
+.ranking .bar { display: block; height: 8px; border-radius: 0 4px 4px 0; background: var(--s1); }
+.ranking .val { display: inline-block; min-width: 84px; }
+.ranking td:nth-child(3) { min-width: 203px; }
+@media (max-width: 560px) { .ranking .track { width: 40px; } .ranking td:nth-child(3) { min-width: 0; } .ranking th, .ranking td { padding: 6px; } }
+.ranking .chosen td { font-weight: 650; }
+.ranking .chosen i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+.rank-missing { margin: 8px 0 0; }

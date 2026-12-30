@@ -21,6 +21,13 @@
     <form id="form" class="panel controls" autocomplete="off">
       <h2>Paramètres</h2>
       <div class="field">
+        <label for="view">Point de vue</label>
+        <select id="view">
+          <option value="total">Toute la production</option>
+          <option value="worker">Ce qui reste au travailleur</option>
+        </select>
+      </div>
+      <div class="field">
         <label for="country">Pays étudié</label>
         <div class="compare"><i style="background:var(--s1)"></i><select id="country"></select></div>
       </div>
@@ -56,8 +63,8 @@
         <p id="recon-note" class="recon-note" hidden></p>
 
         <div class="panel chart-panel">
-          <div class="panel-head"><h2>Productivité par actif</h2><div id="legend-prod" class="legend"></div></div>
-          <p class="chart-note">PIB hors inflation divisé par le nombre d'actifs, base 100 la première année.</p>
+          <div class="panel-head"><h2 id="title-prod"></h2><div id="legend-prod" class="legend"></div></div>
+          <p class="chart-note" id="note-prod"></p>
           <div id="chart-prod" class="chart"></div>
         </div>
 
@@ -69,8 +76,30 @@
 
         <div class="panel chart-panel">
           <div class="panel-head"><h2 id="title-decomp"></h2><div id="legend-decomp" class="legend"></div></div>
-          <p class="chart-note">PIB par habitant = productivité par actif × part des actifs dans la population. Base 100 la première année.</p>
+          <p class="chart-note" id="note-decomp"></p>
           <div id="chart-decomp" class="chart"></div>
+        </div>
+
+        <div class="panel chart-panel" id="panel-share" hidden>
+          <div class="panel-head"><h2>Part de la production laissée aux travailleurs</h2><div id="legend-share" class="legend"></div></div>
+          <p class="chart-note" id="note-share"></p>
+          <div id="chart-share" class="chart"></div>
+        </div>
+
+        <div class="panel chart-panel">
+          <div class="panel-head">
+            <h2>Classement des pays</h2>
+            <div class="rank-mode">
+              <label for="rank">Classer par</label>
+              <select id="rank">
+                <option value="productivity">Productivité par actif</option>
+                <option value="perCapita">Productivité par personne supportée</option>
+              </select>
+            </div>
+          </div>
+          <p class="chart-note" id="note-rank" aria-live="polite"></p>
+          <div class="table-scroll" tabindex="0" role="region" aria-label="Classement des pays"><table id="ranking" class="ranking"></table></div>
+          <p class="chart-note rank-missing" id="rank-missing" hidden></p>
         </div>
 
         <div class="panel table-panel">
@@ -89,7 +118,7 @@
 
   <footer class="wrap foot">
     <p id="data-note"></p>
-    <p>Limites&nbsp;: la productivité est mesurée par actif et non par heure travaillée, donc une baisse de la durée du travail la réduit. Avec la population active, les chômeurs comptent comme actifs&nbsp;: une hausse du chômage fait baisser la productivité affichée. Le PIB est en dollars constants de 2015, convertis au taux de change de 2015&nbsp;: les évolutions se comparent bien entre pays, les niveaux moins bien. Avant 1990, la population active vient de l'OCDE, mise à l'échelle pour se raccorder à la série de la Banque mondiale en supposant qu'elle a évolué comme les 15-64 ans l'année du raccord&nbsp;; les changements de méthode antérieurs de l'OCDE (en 1974 et 1981 pour la France, par exemple) ne sont pas corrigés. Pour l'Allemagne d'avant 1990, elle suit l'évolution de l'Allemagne de l'Ouest. Dans certains pays (l'Irlande notamment), l'activité comptable des multinationales gonfle le PIB.</p>
+    <p>Limites&nbsp;: la productivité est mesurée par actif et non par heure travaillée, donc une baisse de la durée du travail la réduit. Avec la population active, les chômeurs comptent comme actifs&nbsp;: une hausse du chômage fait baisser la productivité affichée. Le PIB est en dollars constants de 2015, convertis au taux de change de 2015&nbsp;: les évolutions se comparent bien entre pays, les niveaux moins bien. Avant 1990, la population active vient de l'OCDE, mise à l'échelle pour se raccorder à la série de la Banque mondiale en supposant qu'elle a évolué comme les 15-64 ans l'année du raccord&nbsp;; les changements de méthode antérieurs de l'OCDE (en 1974 et 1981 pour la France, par exemple) ne sont pas corrigés. Pour l'Allemagne d'avant 1990, elle suit l'évolution de l'Allemagne de l'Ouest. La part revenant aux travailleurs comprend les salaires, les cotisations sociales et une estimation du revenu du travail des indépendants&nbsp;; elle est rapportée au PIB, un peu plus large que la valeur ajoutée car il inclut les taxes sur les produits, et s'arrête en 2023. Ce qui reste au travailleur est corrigé des prix du PIB, pas des prix à la consommation&nbsp;: ce n'est pas exactement du pouvoir d'achat, et les impôts et cotisations n'en sont pas déduits. Dans certains pays (l'Irlande notamment), l'activité comptable des multinationales gonfle le PIB.</p>
   </footer>
 
   <script src="productivity-engine.js"></script>

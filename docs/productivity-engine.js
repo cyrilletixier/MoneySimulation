@@ -5,6 +5,11 @@
  *                    = productivité par actif × part des actifs
  * Personnes à charge = population totale − actifs.
  *
+ * Deux points de vue :
+ *   total  : toute la production (PIB) ;
+ *   worker : ce qui en reste aux travailleurs. Chaque année, on retire du PIB la part qui ne rémunère pas
+ *            le travail : PIB × part du travail. La même identité s'applique ensuite.
+ *
  * Population active avant 1990 : la série de la Banque mondiale est prolongée vers le passé par celle de
  * l'OCDE, mise à l'échelle (voir extendLaborForce). Ces années sont marquées « reconstructed ». */
 (function (root, factory) {
@@ -33,22 +38,45 @@
     return { values: own.map((v, i) => (i < first ? (old[i] > 0 ? old[i] * ratio : null) : v)), linkIndex: first };
   }
 
-  /** Une ligne par année où les trois séries existent ; les autres années sont ignorées. */
-  function rows(country, basis) {
+  /** Part du travail dans le PIB. La Penn World Table prolonge à l'identique, vers le passé et vers le
+   * présent, la première et la dernière valeur observées (Allemagne avant 1980, Inde après 2019) :
+   * ces années sont marquées « estimated », car elles ne disent rien de l'évolution. */
+  function laborShares(country) {
+    const v = country.labor_share || country.years.map(() => null);
+    const known = v.map((x, i) => (x > 0 ? i : -1)).filter((i) => i >= 0);
+    let first = 0, last = known.length - 1;
+    while (first < last && v[known[first + 1]] === v[known[0]]) first++;
+    while (last > first && v[known[last - 1]] === v[known[known.length - 1]]) last--;
+    // deux valeurs égales de suite peuvent être une coïncidence, trois non
+    if (first < 2) first = 0;
+    if (known.length - 1 - last < 2) last = known.length - 1;
+    return v.map((x, i) => (x > 0 ? { value: x, estimated: i < known[first] || i > known[last] } : null));
+  }
+
+  /** Une ligne par année où toutes les séries nécessaires existent ; les autres années sont ignorées.
+   * `output` est la production retenue selon le point de vue ; productivity et perCapita en découlent.
+   * reconstructed : population active reconstituée ; shareEstimated : part du travail non observée. */
+  function rows(country, basis, view = "total") {
     const { values: actives, linkIndex } =
       basis === "active" ? extendLaborForce(country) : { values: country[BASES[basis]], linkIndex: 0 };
+    const shares = laborShares(country);
     const out = [];
     country.years.forEach((year, i) => {
       const gdp = country.gdp[i], population = country.population[i], active = actives[i];
       if (!(gdp > 0 && population > 0 && active > 0)) return;
+      const share = shares[i];
+      if (view === "worker" && !share) return;
+      const output = view === "worker" ? gdp * share.value : gdp;
       const dependents = population - active;
       out.push({
-        year, gdp, population, active, dependents,
+        year, output, population, active, dependents,
         reconstructed: i < linkIndex,
-        productivity: gdp / active,
-        perCapita: gdp / population,
+        productivity: output / active,
+        perCapita: output / population,
         activeShare: active / population,
         dependentsPer100: (100 * dependents) / active,
+        laborShare: share && share.value,
+        shareEstimated: view === "worker" && share.estimated,
       });
     });
     return out;
@@ -82,5 +110,29 @@
     };
   }
 
-  return { BASES, extendLaborForce, rows, commonYears, index100, summary };
+  const AGGREGATES = ["EMU", "WLD"]; // ni la zone euro ni le monde ne sont classés parmi les pays
+
+  /** Classement des pays par croissance entre deux années, selon le point de vue. `measure` :
+   *   productivity : productivité par actif ;
+   *   perCapita    : productivité divisée par le nombre de personnes qu'un actif supporte, lui compris
+   *                  (population / actifs), donc la production par habitant.
+   * `estimated` : une des deux bornes repose sur une part du travail non observée. */
+  function ranking(countries, basis, view, from, to, measure = "productivity") {
+    const items = [], missing = [];
+    Object.entries(countries).forEach(([code, c]) => {
+      if (AGGREGATES.includes(code)) return;
+      const list = rows(c, basis, view).filter((r) => r.year === from || r.year === to);
+      if (list.length < 2) return missing.push({ code, label: c.label });
+      const { total, annual } = summary(list)[measure];
+      items.push({
+        code, label: c.label, total, annual, level: list[1][measure],
+        supported: [1 / list[0].activeShare, 1 / list[1].activeShare],
+        estimated: list.some((r) => r.shareEstimated),
+      });
+    });
+    items.sort((a, b) => b.total - a.total);
+    return { items, missing };
+  }
+
+  return { BASES, extendLaborForce, laborShares, ranking, rows, commonYears, index100, summary };
 });

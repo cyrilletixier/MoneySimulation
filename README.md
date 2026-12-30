@@ -20,7 +20,9 @@ Deux définitions des actifs : **population active** (en emploi et chômeurs, à
 
 Avant 1990, la population active vient de l'OCDE. Elle est mise à l'échelle par un coefficient unique par pays, calculé au raccord : entre la dernière année OCDE (1989) et la première année Banque mondiale (1990), on suppose qu'elle a évolué comme les 15-64 ans. Ces années sont en pointillés sur les graphiques et étiquetées dans le tableau et le CSV. Les ruptures de méthode antérieures de l'OCDE ne sont pas corrigées.
 
-Les données viennent de la Banque mondiale et de l'OCDE (sans clé API) et sont retéléchargées à chaque publication. En local : `portfolio-sim export-productivity`.
+Un sélecteur bascule toute la page (chiffres, courbes, tableau, classement des pays) entre deux points de vue : **toute la production**, ou **ce qui reste au travailleur**. Dans le second cas, on retire chaque année du PIB la part qui ne rémunère pas le travail : PIB × part du travail / actifs. Le classement des pays se fait par actif, ou par personne supportée : la productivité est alors divisée par population / actifs (l'actif compris), ce qui donne la production, ou le revenu du travail, par habitant. La part du travail vient de la [Penn World Table 11.0](https://www.rug.nl/ggdc/productivity/pwt/) (CC BY 4.0), lue sur [DataHub](https://datahub.io/core/penn-world-table), et couvre 1950-2023. Quand cette source prolonge une valeur à l'identique faute d'observation, ces années sont en pointillés et marquées « ≈ ».
+
+Les données viennent de la Banque mondiale, de l'OCDE et de DataHub (sans clé API) et sont retéléchargées à chaque publication. En local : `portfolio-sim export-productivity`.
 
 ### Publier sur GitHub Pages (une fois)
 

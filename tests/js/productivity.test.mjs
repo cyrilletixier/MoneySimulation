@@ -77,3 +77,60 @@ test("extendLaborForce : pas de raccord sans l'année qui précède, ni sans don
   const { labor_force_oecd, ...sans } = longue;
   assert.deepEqual(P.rows(sans, "active").map((r) => r.year), [1990]);
 });
+
+const pays = (label, gdp, share) => ({
+  label, years: [2000, 2001, 2002, 2003], gdp, population: [200, 200, 200, 200], labor_force: [100, 100, 100, 100], labor_share: share,
+});
+
+test("laborShares : les valeurs prolongées à l'identique sont marquées, pas la dernière observée", () => {
+  const flags = (s) => P.laborShares({ years: s.map((_, i) => i), labor_share: s }).map((x) => x && x.estimated);
+  assert.deepEqual(flags([0.69, 0.69, 0.69, 0.7, 0.71]), [true, true, false, false, false]);
+  assert.deepEqual(flags([0.5, 0.6, 0.55, 0.55, 0.55, null]), [false, false, false, true, true, null]);
+  assert.deepEqual(flags([0.6, 0.6, 0.7]), [false, false, false]);
+  assert.deepEqual(P.laborShares({ years: [1, 2] }), [null, null]);
+});
+
+test("rows : le point de vue du travailleur retire chaque année la part qui ne lui revient pas", () => {
+  const c = pays("A", [100, 110, 120, 200], [0.6, 0.55, 0.5, null]);
+  const l = P.rows(c, "active", "worker");
+  assert.deepEqual(l.map((r) => r.year), [2000, 2001, 2002]); // 2003 : part inconnue
+  approx(l[0].productivity, 0.6);
+  approx(l[2].productivity, 0.6); // +20 % de production, entièrement absorbés par la baisse de la part
+  const s = P.summary(l);
+  approx(s.productivity.total, 0);
+  approx((1 + s.productivity.total) * (1 + s.activeShare.total), 1 + s.perCapita.total);
+  approx(P.summary(P.rows(c, "active").slice(0, 3)).productivity.total, 0.2);
+});
+
+test("ranking : l'ordre dépend du point de vue, agrégats exclus", () => {
+  const c = {
+    A: pays("A", [100, 110, 120, 200], [0.6, 0.55, 0.5, null]),
+    B: pays("B", [100, 105, 110, 120], [0.5, 0.52, 0.55, null]),
+    C: pays("C", [100, 105, 130, 140], [0.7, 0.7, 0.7, null]),
+    D: pays("D", [null, 105, 130, 140], [0.4, 0.41, 0.42, null]),
+    WLD: pays("Monde", [100, 100, 100, 900], [0.9, 0.8, 0.95, null]),
+  };
+  const codes = (r) => r.items.map((x) => x.code).join("");
+  const total = P.ranking(c, "active", "total", 2000, 2002);
+  assert.equal(codes(total), "CAB");
+  assert.deepEqual(total.missing, [{ code: "D", label: "D" }]);
+  assert.ok(total.items.every((x) => !x.estimated));
+  const worker = P.ranking(c, "active", "worker", 2000, 2002);
+  assert.equal(codes(worker), "CBA");
+  assert.deepEqual(worker.items.map((x) => x.estimated), [true, false, false]);
+  approx(worker.items[1].total, 1.1 * 1.1 - 1);
+});
+
+test("ranking : par personne supportée, l'actif compris", () => {
+  const c = {
+    A: { label: "A", years: [2000, 2010], gdp: [100, 120], population: [100, 100], labor_force: [50, 60] }, // 2 puis 1,67 personnes
+    B: { label: "B", years: [2000, 2010], gdp: [100, 110], population: [100, 100], labor_force: [50, 50] },
+  };
+  const parActif = P.ranking(c, "active", "total", 2000, 2010);
+  assert.deepEqual(parActif.items.map((x) => x.code), ["B", "A"]);
+  const [a] = P.ranking(c, "active", "total", 2000, 2010, "perCapita").items;
+  assert.equal(a.code, "A");
+  assert.equal(a.supported[0], 2);
+  approx(a.level, 120 / 60 / a.supported[1]);
+  approx(a.total, 0.2);
+});

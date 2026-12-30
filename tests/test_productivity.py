@@ -5,7 +5,15 @@ import pytest
 
 from portfolio_sim import productivity
 from portfolio_sim.cli import main
-from portfolio_sim.productivity import INDICATORS, OECD_URL, export_productivity, parse_oecd, parse_world_bank
+from portfolio_sim.productivity import (
+    INDICATORS,
+    OECD_URL,
+    PWT_URL,
+    export_productivity,
+    parse_oecd,
+    parse_pwt,
+    parse_world_bank,
+)
 from portfolio_sim.providers import DataError
 
 PAYS = {"FRA": "France", "DEU": "Allemagne"}
@@ -24,15 +32,19 @@ def csv_ocde(*lignes):
 OCDE = csv_ocde(("FRA", 2000, 4.5), ("NZL", 2000, 1))
 
 
-def simuler(monkeypatch, reponses, ocde=OCDE):
+PWT = 'countrycode,country,year,labsh\nFRA,France,2000,0.6401652098\nFRA,France,2001,\nHKG,"China, Hong Kong SAR",2000,0.5\n'
+
+
+def simuler(monkeypatch, reponses, ocde=OCDE, pwt=PWT):
     urls = []
 
     def fetch(url, **_):
         urls.append(url)
-        if url == OECD_URL:
-            if isinstance(ocde, Exception):
-                raise ocde
-            return ocde
+        if url in (OECD_URL, PWT_URL):
+            texte = ocde if url == OECD_URL else pwt
+            if isinstance(texte, Exception):
+                raise texte
+            return texte
         return reponses[url.split("/indicator/")[1].split("?")[0]]
 
     monkeypatch.setattr(productivity, "fetch_text", fetch)
@@ -57,6 +69,9 @@ def test_export_garde_les_series_brutes_et_les_trous(monkeypatch, tmp_path):
     assert payload["countries"]["DEU"]["years"] == [2000]
     assert fra["labor_force_oecd"] == [4500, None]  # brute, sans mise à l'échelle
     assert "labor_force_oecd" not in payload["countries"]["DEU"]
+    assert fra["labor_share"] == [0.640165, None]
+    assert "labor_share" not in payload["countries"]["DEU"]
+    assert payload["source"] == "Banque mondiale, OCDE, Penn World Table 11.0"
     assert payload["source_updated"] == "2026-12-16"
     assert payload["warnings"] == []
 
@@ -77,14 +92,15 @@ def test_reponse_inexploitable(texte):
         parse_world_bank(texte, "X")
 
 
-def test_ocde_indisponible_n_empeche_pas_l_export(monkeypatch, tmp_path):
+def test_sources_facultatives_indisponibles_n_empeche_pas_l_export(monkeypatch, tmp_path):
     out = tmp_path / "p.json"
-    simuler(monkeypatch, {i: reponse({("FRA", 2000): 1}) for i in INDICATORS.values()}, ocde=DataError("coupure"))
+    simuler(monkeypatch, {i: reponse({("FRA", 2000): 1}) for i in INDICATORS.values()}, ocde=DataError("coupure"),
+            pwt=DataError("panne"))
     payload = export_productivity(out, countries={"FRA": "France"})
     assert out.exists()
     assert "labor_force_oecd" not in payload["countries"]["FRA"]
     assert payload["source"] == "Banque mondiale"
-    assert payload["warnings"] == ["Population active avant 1990 ignorée : coupure"]
+    assert payload["warnings"] == ["Population active avant 1990 ignorée : coupure", "Part du travail ignorée : panne"]
 
 
 def test_parse_oecd_zero_vide_et_doublons():
@@ -97,6 +113,12 @@ def test_parse_oecd_zero_vide_et_doublons():
 def test_parse_oecd_inexploitable(texte):
     with pytest.raises(DataError, match="OCDE"):
         parse_oecd(texte)
+
+
+@pytest.mark.parametrize("texte", ["<html>", "", "countrycode,year,labsh\nFRA,2000,\n", "countrycode,year,labsh\nFRA,2000,x\n"])
+def test_parse_pwt_inexploitable(texte):
+    with pytest.raises(DataError, match="Penn World Table"):
+        parse_pwt(texte)
 
 
 def test_cli(monkeypatch, tmp_path, capsys):
